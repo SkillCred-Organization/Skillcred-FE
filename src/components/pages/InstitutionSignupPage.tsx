@@ -4,15 +4,13 @@ import { Building2, ChevronLeft, Link as LinkIcon, LockKeyhole, Mail, UserRound 
 import { Controller, useForm } from 'react-hook-form'
 import AuthPageLayout from './AuthPageLayout'
 import { Agreement, AuthAlert, AuthField, AuthSubmit, BackLink } from './AuthControls'
-import { authApi, emailMatchesWebsite, websiteDomain, type AdminRegistration } from '../../lib/auth'
+import { authApi, websiteDomain, type AdminRegistration } from '../../lib/auth'
 import { applyFieldErrors, emailRules, nameRules, passwordRules } from '../../lib/authForm'
 import { useAuth } from '../../features/auth/authContext'
 import { trackEvent } from '../../lib/analytics'
 
 const institutionFields = ['institutionName', 'website', 'registrationNumber'] as const
 const allFields = [...institutionFields, 'fullName', 'jobTitle', 'email', 'password', 'authorised'] as const
-const lax = import.meta.env.VITE_APP_ENV === 'development'
-console.log("LAX", lax)
 
 export default function InstitutionSignupPage() {
   const [step, setStep] = useState<1 | 2>(1)
@@ -37,8 +35,6 @@ export default function InstitutionSignupPage() {
     } catch (error) {
       const apiError = applyFieldErrors(error, setError, allFields)
       setMessage(apiError.message)
-      if (apiError.code === 'FREE_EMAIL') setError('email', { type: 'server', message: 'Use your institutional work email, rather than a personal email address.' }, { shouldFocus: true })
-      if (apiError.code === 'DOMAIN_MISMATCH') setError('email', { type: 'server', message: 'Your work email must use your institution’s website domain.' }, { shouldFocus: true })
       if (apiError.code === 'INSTITUTION_EXISTS') {
         setError('website', { type: 'server', message: 'This institution is already registered. Contact its existing account owner.' })
         setStep(1)
@@ -52,7 +48,7 @@ export default function InstitutionSignupPage() {
     </div>
     <h1>{step === 1 ? 'Register your institution' : <><span className="auth-desktop-copy">Create your admin account</span><span className="auth-mobile-copy">Register your institution</span></>}</h1>
     <p className="auth-description">{step === 1 ? 'We check these details before you can verify claims. It usually takes few hours.' : <>
-      <span className="auth-desktop-copy">You’ll review claims for {getValues('institutionName') || 'your institution'}. Use your work email on the institution’s domain.</span>
+      <span className="auth-desktop-copy">You’ll review claims for {getValues('institutionName') || 'your institution'}.</span>
       <span className="auth-mobile-copy">We check these details before you can verify claims. It usually takes few hours.</span>
     </>}</p>
     <AuthAlert message={message} />
@@ -65,14 +61,14 @@ export default function InstitutionSignupPage() {
       <fieldset className="auth-fields" disabled={isSubmitting}>
         {step === 1 ? <>
           <AuthField label="Institution name" placeholder="e.g. Lagos Tech Institute" autoComplete="organization" icon={<Building2 />} {...register('institutionName', { required: 'Enter your institution’s name', validate: value => !!value.trim() || 'Enter your institution’s name' })} error={errors.institutionName?.message} />
-          <AuthField label="Website" type="url" placeholder="https://" autoComplete="url" helperText="Your work email must use this domain." icon={<LinkIcon />} {...register('website', { required: 'Enter your institution’s website', setValueAs: value => value.trim(), validate: value => !!websiteDomain(value) || 'Enter a valid website, including https://' })} error={errors.website?.message} />
+          <AuthField label="Website" type="url" placeholder="https://" autoComplete="url" icon={<LinkIcon />} {...register('website', { required: 'Enter your institution’s website', setValueAs: value => value.trim(), validate: value => !!websiteDomain(value) || 'Enter a valid website, including https://' })} error={errors.website?.message} />
           <AuthField label="Registration number (optional)" placeholder="e.g. CAC number" {...register('registrationNumber')} error={errors.registrationNumber?.message} />
         </> : <>
           <div className="auth-person-row">
             <AuthField label="Your name" placeholder="Your full name" autoComplete="name" icon={<UserRound />} {...register('fullName', nameRules)} error={errors.fullName?.message} />
             <AuthField label="Job title" placeholder="e.g. Programme lead" autoComplete="organization-title" {...register('jobTitle', { required: 'Enter your job title', validate: value => !!value.trim() || 'Enter your job title' })} error={errors.jobTitle?.message} />
           </div>
-          <AuthField label="Work email" type="email" placeholder="you@institution.edu" autoComplete="email" icon={<Mail />} {...register('email', { ...emailRules, validate: value => lax || emailMatchesWebsite(value, getValues('website')) || 'Your work email must use your institution’s website domain.' })} error={errors.email?.message} />
+          <AuthField label="Email" type="email" placeholder="you@example.com" autoComplete="email" icon={<Mail />} {...register('email', emailRules)} error={errors.email?.message} />
           <AuthField label="Password" type="password" placeholder="Create a password" autoComplete="new-password" icon={<LockKeyhole />}
             {...register('password', { ...passwordRules, onChange: () => { void trigger('password') } })}
             error={errors.password && ['minLength', 'validate'].includes(errors.password.type)

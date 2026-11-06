@@ -70,8 +70,7 @@ function InstitutionSetup() {
       <section className="auth-panel">
         <h1>Register your institution</h1>
         <p className="auth-description">
-          Add your institution to start reviewing learner claims. Your work
-          email must use its website domain.
+          Add your institution to start reviewing learner claims.
         </p>
         <form className="workspace-form" onSubmit={submit}>
           <ErrorNotice message={error} />
