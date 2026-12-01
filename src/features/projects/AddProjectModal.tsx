@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import type { Path } from "react-hook-form";
 import { Info, Link2, Plus, X } from "lucide-react";
@@ -13,7 +13,6 @@ import Toggle from "../../components/ui/Toggle";
 import {
   addProject,
   deleteProject,
-  getProfile,
   updateProject,
   addSkillsToProfile,
 } from "../../lib/api";
@@ -26,13 +25,11 @@ import {
 } from "../../lib/projectFields";
 import type { DetailKey } from "../../lib/projectFields";
 import type {
-  Institution,
   NewProject,
   Project,
   ProjectDetail,
   Teammate,
 } from "../../types";
-import InstitutionPicker from "../onboarding/InstitutionPicker";
 import { isHttpsUrl, LINK_MESSAGE } from "../../lib/validators";
 import SkillTagInput from "../../components/ui/SkillTagInput";
 import { isPlanLimit } from "../../lib/billing";
@@ -88,31 +85,8 @@ export default function AddProjectModal({
     project?.teammates ?? [],
   );
   const [mate, setMate] = useState<Teammate>({ name: "", email: "", role: "" });
-  const [askVerification, setAskVerification] = useState(true);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState("");
-  const [institutionName, setInstitutionName] = useState("your institution");
-  const [institutionLinked, setInstitutionLinked] = useState<boolean | null>(
-    canPublish ? null : true,
-  );
-  const [chosen, setChosen] = useState<Institution | null>(null);
-  const [typedInstitution, setTypedInstitution] = useState("");
-
-  useEffect(() => {
-    if (!canPublish) return;
-    getProfile()
-      .then(({ profile }) => {
-        const inst = profile?.institution;
-        if (inst?.name) setInstitutionName(inst.name);
-        setInstitutionLinked(
-          Boolean(
-            inst && (inst.institutionId || inst.id) && !inst.selfReported,
-          ),
-        );
-      })
-      .catch(() => setInstitutionLinked(false));
-  }, [canPublish]);
-
   const {
     register,
     trigger,
@@ -165,10 +139,6 @@ export default function AddProjectModal({
   const mateValid =
     mate.name.trim() !== "" && /^\S+@\S+\.\S+$/.test(mate.email);
   const values = getValues();
-  const canSend = institutionLinked === true || Boolean(chosen?.id);
-  const sendsForVerification = askVerification && canSend;
-  const targetName = institutionLinked ? institutionName : (chosen?.name ?? "");
-
   async function next() {
     const linkFields = trackFields
       .filter((f) => f.kind === "link")
@@ -193,8 +163,6 @@ export default function AddProjectModal({
         addProject({
           ...fields,
           status,
-          institutionId:
-            status === "pending" ? (chosen?.id ?? undefined) : undefined,
         });
 
       let saved: Project;
@@ -273,14 +241,10 @@ if (status !== "draft" && skills.length > 0)
             loading={saving}
             disabled={overLimit}
             onClick={() =>
-              submit(sendsForVerification ? "pending" : "self-reported")
+              submit("self-reported")
             }
           >
-            {!canPublish
-              ? "Save changes"
-              : sendsForVerification
-                ? "Submit project"
-                : "Add project"}
+            {!canPublish ? "Save changes" : "Add project"}
           </Button>
         )}
       </div>
@@ -396,7 +360,7 @@ if (status !== "draft" && skills.length > 0)
               value={skills}
               onChange={setSkills}
               suggestions={skillSuggestionsFor(track ?? "")}
-              helperText="They become Verified on your profile once your institution verifies this project."
+              helperText="Added skills remain self-reported. Practical skill tests are separate from your projects."
             />
           )}
 
@@ -543,43 +507,7 @@ if (status !== "draft" && skills.length > 0)
             />
           </dl>
 
-          {!canPublish ? (
-            <InlineAlert
-              variant="info"
-              title="Saving doesn't send this for verification"
-            >
-              Use Request verification on the project page when you are ready.
-            </InlineAlert>
-          ) : institutionLinked === null ? (
-            <p className="text-sm text-ink-muted">Checking your institution…</p>
-          ) : (
-            <>
-              {!institutionLinked && (
-                <div className="rounded-lg border border-line p-3">
-                  <InstitutionPicker
-                    label="Which institution should verify this?"
-                    value={chosen}
-                    onChange={setChosen}
-                    onTextChange={setTypedInstitution}
-                    allowUnlisted={false}
-                  />
-                </div>
-              )}
-              <div className="rounded-lg border border-banner-line bg-banner p-3">
-                <Toggle
-                  checked={sendsForVerification}
-                  onChange={setAskVerification}
-                  disabled={!canSend}
-                  label={`Ask ${targetName || typedInstitution.trim() || "your institution"} to verify this`}
-                  description={
-                    canSend
-                      ? "Shows as Pending until they review it. Turn off to add it as Self-reported."
-                      : `${typedInstitution.trim() ? `${typedInstitution.trim()} hasn't` : "Your institution hasn't"} joined SkillCred yet, so this will be added as Self-reported. You can ask for verification later.`
-                  }
-                />
-              </div>
-            </>
-          )}
+          <InlineAlert variant="info" title="Ready to add your work">This project will appear as work you added to your profile. Skill verification is separate.</InlineAlert>
 
           {people.length > 0 && (
             <div className="flex gap-2 rounded-lg bg-confirmed-bg p-3 text-sm text-confirmed-text">

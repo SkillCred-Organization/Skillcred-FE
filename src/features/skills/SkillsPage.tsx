@@ -90,7 +90,7 @@ export default function SkillsPage() {
     <div className="mx-auto max-w-5xl">
       <header className="mb-6">
         <h1 className="text-2xl font-semibold text-ink">Skills</h1>
-        <p className="text-sm text-ink-muted">Skills linked to a verified programme or project show as Verified.</p>
+        <p className="text-sm text-ink-muted">Add and manage the skills you want to showcase on your profile.</p>
       </header>
 
       <form onSubmit={add} className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-start">
@@ -169,7 +169,7 @@ export default function SkillsPage() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium text-ink">{s.name}</p>
-                    <p className="text-xs text-ink-muted">{s.verified ? 'From your verified work' : 'Added by you'}</p>
+                    <p className="text-xs text-ink-muted">{s.verified ? 'Verification recorded on SkillCred' : 'Added by you'}</p>
                   </div>
                   <Badge status={s.verified ? 'verified' : 'self-reported'} />
                   {!s.verified && (

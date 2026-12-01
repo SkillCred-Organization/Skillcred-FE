@@ -3,7 +3,7 @@ import { Mail } from 'lucide-react'
 import Toggle from '../../components/ui/Toggle'
 import { useToast } from '../../components/ui/toastContext'
 import { getNotificationSettings, updateNotificationSettings } from '../../lib/notifications'
-import { ErrorNotice, Panel } from '../admin/AdminUI'
+import { ErrorNotice, Panel } from '../../components/ui/Workspace'
 
 export default function EmailNotificationsSettings({ email }: { email?: string }) {
   const toast = useToast()
@@ -55,7 +55,7 @@ export default function EmailNotificationsSettings({ email }: { email?: string }
           onChange={change}
           disabled={saving}
           label="Verification updates"
-          description="Get an email when your institution verifies something or asks for changes."
+          description="Get an email when the verification status of your skills changes."
         />
       )}
       {verification === null && !loadError && <p>Loading…</p>}

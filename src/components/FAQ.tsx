@@ -2,9 +2,9 @@ import { useState } from "react";
 import { Plus, Minus } from "lucide-react";
 
 const faqs = [
-  { q: "Is SkillCred free for learners?", a: "Yes. Learners can build, verify and share a profile for free." },
-  { q: "What can my institution verify?", a: "Your institution can confirm projects, certifications, skills and achievements linked to its programmes." },
-  { q: "What if my institution isn’t on SkillCred?", a: "You can still build your profile. Items will show as self-reported until your institution joins." },
+  { q: "Is SkillCred free?", a: "Yes. Anyone can create a profile and take skill tests for free." },
+  { q: "How does verification work?", a: "Take a practical test for a skill. A SkillCred reviewer checks your submission against a clear rubric. Passing earns that skill a Verified badge." },
+  { q: "What if I don’t pass a test?", a: "Your skill stays self-reported. Use the reviewer’s feedback to improve and try again when you’re ready." },
   { q: "Who can see my profile?", a: "Anyone with your link. You choose what to share and can update it at any time." },
 ];
 

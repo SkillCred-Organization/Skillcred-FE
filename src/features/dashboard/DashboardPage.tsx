@@ -19,13 +19,12 @@ import InlineAlert from '../../components/ui/InlineAlert'
 import Skeleton from '../../components/ui/Skeleton'
 import StatCard from '../../components/ui/StatCard'
 import { useToast } from '../../components/ui/toastContext'
-import { getDashboard, getProfile } from '../../lib/api'
+import { getDashboard } from '../../lib/api'
 import type { Activity, Dashboard, DashboardStat } from '../../types'
 import { useAuth } from '../auth/authContext'
 import AddProjectModal from '../projects/AddProjectModal'
 import { announceProjectAdded } from '../projects/projectToast'
 import ProfileLinkCard from './ProfileLinkCard'
-import VerificationBanner from './VerificationBanner'
 import { atProjectLimit } from '../../lib/billing'
 import type { BillingMe } from '../../lib/billing'
 import UpgradeModal from '../billing/UpgradeModal'
@@ -44,10 +43,10 @@ const activityStyle: Record<Activity['kind'], { icon: LucideIcon; style: string 
 function statCardsFor(d: Dashboard) {
   const sub = (s: DashboardStat) => (s.total === 0 ? 'None yet' : `${s.verified} verified`)
   return [
-    { icon: Folder, tone: 'apricot', label: 'Projects', value: d.stats.projects.total, sub: sub(d.stats.projects) },
-    { icon: Award, tone: 'sage', label: 'Certifications', value: d.stats.certifications.total, sub: sub(d.stats.certifications) },
+    { icon: Folder, tone: 'apricot', label: 'Projects', value: d.stats.projects.total, sub: d.stats.projects.total ? 'On your profile' : 'None yet' },
+    { icon: Award, tone: 'sage', label: 'Certifications', value: d.stats.certifications.total, sub: d.stats.certifications.total ? 'On your profile' : 'None yet' },
     { icon: Star, tone: 'plum', label: 'Skills', value: d.stats.skills.total, sub: sub(d.stats.skills) },
-    { icon: GraduationCap, tone: 'info', label: 'Achievements', value: d.stats.achievements.total, sub: sub(d.stats.achievements) },
+    { icon: GraduationCap, tone: 'info', label: 'Achievements', value: d.stats.achievements.total, sub: d.stats.achievements.total ? 'On your profile' : 'None yet' },
   ] as const
 }
 
@@ -74,8 +73,8 @@ function DashboardSkeleton() {
 
 function FirstTimeCard({ onAdd }: { onAdd: () => void }) {
   const steps = [
-    'Add a project with a link. It is the fastest way to get verified.',
-    'Ask your institution to verify it. It is one switch when you add it.',
+    'Add a project with a link to show what you can do.',
+    'Add the skills you want to showcase on your profile.',
     'Share your link. Send it with job applications.',
   ]
   return (
@@ -99,14 +98,13 @@ function FirstTimeCard({ onAdd }: { onAdd: () => void }) {
   )
 }
 
-type ContentProps = { data: Dashboard; institution: string; onAdd: () => void; billing: BillingMe | null }
+type ContentProps = { data: Dashboard; onAdd: () => void; billing: BillingMe | null }
 
-function DashboardContent({ data, institution, onAdd, billing }: ContentProps) {
+function DashboardContent({ data, onAdd, billing }: ContentProps) {
   const { user } = useAuth()
   const navigate = useNavigate()
   const isEmpty =
     data.stats.projects.total + data.stats.certifications.total + data.stats.achievements.total === 0
-  const sent = data.banner.verified + data.banner.waiting + data.banner.needsChanges
 
   return (
     <>
@@ -118,28 +116,19 @@ function DashboardContent({ data, institution, onAdd, billing }: ContentProps) {
             actionLabel="Open projects"
             onAction={() => navigate('/app/projects')}
           >
-            Drafts are private and aren&apos;t counted here. Finish one and send it to start getting verified.
+            Drafts are private and aren&apos;t counted here. Finish one to showcase your work.
           </InlineAlert>
         ) : (
           <FirstTimeCard onAdd={onAdd} />
         )
-      ) : sent > 0 ? (
-        <VerificationBanner
-          institution={institution}
-          verified={data.banner.verified}
-          total={sent}
-          waiting={data.banner.waiting}
-          needsChanges={data.banner.needsChanges}
-          onShare={() => navigate('/app/share')}
-        />
       ) : (
         <InlineAlert
           variant="info"
-          title="Nothing is waiting for verification"
+          title="Keep building your profile"
           actionLabel="Open projects"
           onAction={() => navigate('/app/projects')}
         >
-          Send a project to {institution} to start getting verified.
+          Add your latest work and skills, then share your profile.
         </InlineAlert>
       )}
 
@@ -177,7 +166,7 @@ function DashboardContent({ data, institution, onAdd, billing }: ContentProps) {
           <h2 className="mb-2 text-base font-semibold text-ink">Recent activity</h2>
           {data.activity.length === 0 ? (
             <p className="py-4 text-sm text-ink-muted">
-              Nothing here yet. Your activity will show up as you add and verify items.
+              Nothing here yet. Your activity will show up as you update your profile.
             </p>
           ) : (
             <ul className="divide-y divide-line">
@@ -212,7 +201,6 @@ export default function DashboardPage() {
   const firstName = user?.fullName?.trim().split(/\s+/)[0] || 'there'
   const [adding, setAdding] = useState(false)
   const [dashboard, setDashboard] = useState<Dashboard | null>(null)
-  const [institution, setInstitution] = useState('your institution')
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const { billing, reload } = useBilling()
@@ -238,13 +226,6 @@ export default function DashboardPage() {
     }
   }, [attempt])
 
-  useEffect(() => {
-    getProfile()
-      .then(({ profile }) => {
-        if (profile?.institution?.name) setInstitution(profile.institution.name)
-      })
-      .catch(() => {})
-  }, [])
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
@@ -290,7 +271,7 @@ export default function DashboardPage() {
       ) : dashboard === null ? (
         <DashboardSkeleton />
       ) : (
-        <DashboardContent data={dashboard} institution={institution} onAdd={openAdd} billing={billing} />
+        <DashboardContent data={dashboard} onAdd={openAdd} billing={billing} />
       )}
 
       <button

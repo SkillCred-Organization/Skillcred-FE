@@ -67,9 +67,6 @@ export default function DeleteAccountModal({ onClose }: { onClose: () => void })
       case 'EMAIL_NOT_CONFIGURED':
         setError("We can't send your code right now. Please try again later.")
         break
-      case 'INSTITUTION_ACCOUNT':
-        setError("Institution accounts can't be deleted here.")
-        break
       default:
         setError(err.status === 400 && !err.code ? 'Enter the 6-digit code from your email.' : err.message)
     }
@@ -144,8 +141,7 @@ export default function DeleteAccountModal({ onClose }: { onClose: () => void })
             <p className="text-sm text-ink">This permanently deletes your profile, projects and verifications. This cannot be undone.</p>
             <ul className="list-disc space-y-1 pl-5 text-sm text-ink">
               <li>Your profile and its public link</li>
-              <li>Every project, certification, achievement and programme</li>
-              <li>Verified items also disappear from your institution&apos;s records</li>
+              <li>Every project, certification, achievement and skill</li>
               <li>Your notifications</li>
             </ul>
             <p className="text-xs text-ink-muted">Payment records (reference and amount only) are kept for accounting.</p>

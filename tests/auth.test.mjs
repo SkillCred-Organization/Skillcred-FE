@@ -2,7 +2,7 @@ import { learnerProfileApi, profileUrl, suggestedProfileHandle } from '../src/li
 import assert from 'node:assert/strict'
 import { test, beforeEach, afterEach } from 'node:test'
 import { apiClient, apiUrl, ApiError, AUTH_TOKEN_KEY, AUTH_USER_KEY, SESSION_EXPIRED_EVENT, tokenStore } from '../src/lib/apiClient.ts'
-import { authApi, saveSession, saveUser, readStoredUser, websiteDomain, emailMatchesWebsite, authDestination } from '../src/lib/auth.ts'
+import { authApi, saveSession, saveUser, readStoredUser, authDestination } from '../src/lib/auth.ts'
 
 const storage = new Map()
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
@@ -24,11 +24,10 @@ test('login resumes a payment reference or protected page for the correct role',
   const payment = '/billing/success?reference=test%2Fpayment%26receipt&trxref=paystack-test'
   assert.equal(authDestination(session.user, 'login', payment), payment)
   assert.equal(authDestination(session.user, 'login', '/app/projects?status=draft'), '/app/projects?status=draft')
-  const admin = { ...session.user, role: 'admin' }
-  assert.equal(authDestination(admin, 'login', '/admin/queue?status=pending'), '/admin/queue?status=pending')
-  assert.equal(authDestination(admin, 'login', payment), '/admin/dashboard')
-  assert.equal(authDestination(session.user, 'login', '/admin/dashboard'), '/app/dashboard')
-  assert.equal(authDestination({ ...admin, emailVerified: false }, 'login', '/admin/queue'), '/verify-email')
+  const unsupported = { ...session.user, role: 'staff' }
+  assert.equal(authDestination(unsupported, 'login', payment), '/account-status')
+  assert.equal(authDestination(session.user, 'login', '/unsupported/dashboard'), '/app/dashboard')
+  assert.equal(authDestination({ ...unsupported, emailVerified: false }), '/account-status')
   assert.equal(authDestination(session.user, 'signup', payment), '/onboarding')
 })
 
@@ -59,11 +58,9 @@ test('authenticated requests use a Bearer header and /auth/me', async () => {
   assert.equal(requests[0].url.endsWith('/api/auth/me'), true)
   assert.equal(requests[0].headers.get('Authorization'), 'Bearer test-token')
 })
-test('field errors and all admin error codes survive API normalization', async () => {
-  for (const code of ['FREE_EMAIL', 'DOMAIN_MISMATCH', 'INSTITUTION_EXISTS']) {
-    respond({ message: 'Institution validation failed', code, errors: { email: ['Use a work email'] } }, 400)
-    await assert.rejects(authApi.registerAdmin({}), e => e instanceof ApiError && e.code === code && e.fieldErrors.email[0] === 'Use a work email')
-  }
+test('learner field errors survive API normalization', async () => {
+  respond({ message: 'Validation failed', code: 'VALIDATION_ERROR', errors: { email: ['Email is already in use'] } }, 400)
+  await assert.rejects(authApi.registerLearner({}), error => error instanceof ApiError && error.fieldErrors.email[0] === 'Email is already in use')
 })
 test('failed public login does not erase an existing session', async () => {
   saveSession({ ...session, token: 'existing' })
@@ -89,17 +86,14 @@ test('a stale 401 cannot clear a newer session', async () => {
   assert.equal(storage.get(AUTH_TOKEN_KEY), 'new')
   assert.equal(readStoredUser().fullName, 'New Learner')
 })
-test('learner, admin and Google registrations send the required consent and role fields', async () => {
+test('learner and Google registrations send the required consent and role fields', async () => {
   respond(session)
   await authApi.registerLearner({ fullName: 'Test', email: 'test@example.test', password: 'TestPass123', acceptedTerms: true })
   assert.equal(JSON.parse(requests[0].body).acceptedTerms, true)
-  await authApi.registerAdmin({ institutionName: 'Example', website: 'https://example.test', fullName: 'Admin', jobTitle: 'Lead', email: 'admin@example.test', password: 'TestPass123', authorised: true })
-  assert.equal(requests[1].url.endsWith('/register/admin'), true)
-  assert.equal(JSON.parse(requests[1].body).authorised, true)
   await authApi.google({ credential: 'google-test', role: 'learner', acceptedTerms: true })
-  assert.deepEqual(JSON.parse(requests[2].body), { credential: 'google-test', role: 'learner', acceptedTerms: true })
+  assert.deepEqual(JSON.parse(requests[1].body), { credential: 'google-test', role: 'learner', acceptedTerms: true })
   await authApi.google({ credential: 'existing-google-test' })
-  assert.deepEqual(JSON.parse(requests[3].body), { credential: 'existing-google-test' })
+  assert.deepEqual(JSON.parse(requests[2].body), { credential: 'existing-google-test' })
 })
 test('reset uses the real token and excludes confirmPassword; requests have no session header', async () => {
   storage.set(AUTH_TOKEN_KEY, 'old-session')
@@ -121,14 +115,6 @@ test('network failures and malformed successful responses do not report success'
   assert.throws(() => saveSession({ user: session.user }), ApiError)
   assert.equal(storage.size, 0)
 })
-test('website checks accept real subdomains and reject lookalike domains', () => {
-  assert.equal(websiteDomain('https://www.school.edu.ng/path'), 'school.edu.ng')
-  assert.equal(websiteDomain('javascript:alert(1)'), '')
-  assert.equal(websiteDomain('https://user:password@school.edu.ng'), '')
-  assert.equal(emailMatchesWebsite('admin@staff.school.edu.ng', 'https://school.edu.ng'), true)
-  assert.equal(emailMatchesWebsite('admin@school.edu.ng.evil.test', 'https://school.edu.ng'), false)
-  assert.equal(emailMatchesWebsite('admin@fakeschool.edu.ng', 'https://school.edu.ng'), false)
-})
 test('API origins normalize /api once and forbid arbitrary destinations', () => {
   assert.equal(apiUrl('/api/auth/me', 'https://api.example.test/api/'), 'https://api.example.test/api/auth/me')
   assert.throws(() => apiUrl('https://evil.test/collect'))
@@ -138,11 +124,15 @@ test('new learners verify their email, then onboard; successful logins go to the
   assert.equal(authDestination({ ...session.user, emailVerified: false }, 'signup'), '/verify-email')
   assert.equal(authDestination({ ...session.user, emailVerified: false }), '/app/dashboard') // can log in; pages ask them to verify
   assert.equal(authDestination(session.user), '/app/dashboard')
-  assert.equal(authDestination({ ...session.user, role: 'admin', emailVerified: false }), '/verify-email')
-  assert.equal(authDestination({ ...session.user, role: 'admin', needsInstitution: true }), '/admin/dashboard')
-  assert.equal(authDestination({ ...session.user, role: 'admin' }), '/admin/dashboard')
-  assert.equal(authDestination({ ...session.user, role: 'admin', emailVerified: false }, 'signup'), '/verify-email')
-  assert.equal(authDestination({ ...session.user, role: 'admin', needsInstitution: true }, 'signup'), '/admin/dashboard')
+})
+
+test('unsupported server roles remain distinct from learner accounts', () => {
+  const unsupported = { ...session.user, role: 'staff' }
+  saveSession({ ...session, user: unsupported })
+  assert.equal(readStoredUser().role, 'staff')
+  assert.equal(authDestination(readStoredUser()), '/account-status')
+  assert.equal(authDestination(unsupported, 'signup'), '/account-status')
+  assert.throws(() => saveSession({ ...session, user: { ...session.user, role: '' } }), ApiError)
 })
 
 test('stored user data is ignored without a token or when malformed', () => {

@@ -10,5 +10,5 @@ export function useDisplayUser() {
     .slice(0, 2)
     .map((word) => word[0].toUpperCase())
     .join('')
-  return { name, initials, role: user?.role === 'admin' ? 'Admin' : 'Learner' }
+  return { name, initials, role: 'Learner' }
 }
