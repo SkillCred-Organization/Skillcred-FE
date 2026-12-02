@@ -1,6 +1,6 @@
 // Local UI test fixture only. Run explicitly; never imported by the application.
 import http from 'node:http'
-const user = { id: 'fixture-user', fullName: 'Test Learner', email: 'learner@example.test', role: 'learner', emailVerified: true, needsInstitution: false }
+const user = { id: 'fixture-user', fullName: 'Test Learner', email: 'learner@example.test', role: 'learner', emailVerified: true }
 let profile = null
 const server = http.createServer(async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', 'http://localhost:3000')
@@ -32,11 +32,6 @@ const server = http.createServer(async (req, res) => {
   if (path === '/api/auth/login') {
     if (body.password === 'WrongPass123') { send(401, { message: 'Invalid credentials' }); return }
     send(200, { token: 'local-ui-fixture-token', user }); return
-  }
-  if (path === '/api/auth/register/admin') {
-    if (body.website.includes('exists')) { send(409, { code: 'INSTITUTION_EXISTS', message: 'This institution is already registered.' }); return }
-    if (body.email.includes('free@')) { send(400, { code: 'FREE_EMAIL', message: 'Use your work email.' }); return }
-    send(201, { token: 'local-ui-fixture-token', user: { ...user, role: 'admin', email: body.email, emailVerified: false }, institution: { id: 'test', name: body.institutionName, status: 'pending' } }); return
   }
   if (path === '/api/auth/register/learner') {
     if (body.email === 'taken@example.test') { send(400, { message: 'Validation failed', errors: { email: ['This email is already in use.'] } }); return }

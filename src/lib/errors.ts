@@ -56,10 +56,3 @@ export function errorText(err: unknown, fallback: string) {
   if (/validation failed/i.test(err.message)) return 'The server rejected something in this form. Check each step and try again.'
   return err.message || fallback
 }
-
-// True when the backend says the learner must choose an institution (INSTITUTION_REQUIRED)
-export function needsInstitution(err: unknown) {
-  if (!(err instanceof ApiError)) return false
-  const code = (err as unknown as { code?: string }).code
-  return code === 'INSTITUTION_REQUIRED' || /choose the institution/i.test(err.message)
-}

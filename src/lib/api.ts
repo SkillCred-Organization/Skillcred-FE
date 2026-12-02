@@ -1,7 +1,6 @@
 import { apiClient } from "./apiClient";
 import { timeAgo } from "./format";
 import type {
-  Institution,
   LearnerProfile,
   NewProject,
   OnboardingData,
@@ -11,47 +10,21 @@ import type {
   Activity,
   Dashboard,
   DashboardStat,
-  PublicItem,
-  PublicProfile,
   ShareSettings,
   SkillItem,
   LearnerItem,
   NewLearnerItem,
 } from "../types";
-import type { Claim } from "../types";
 import { buildDetails } from "./projectFields";
 
 
 // ---------- Profile and onboarding ----------
-
-type InstitutionsResponse = {
-  institutions: { id?: string; _id?: string; name: string }[];
-};
-
-export async function searchInstitutions(
-  query: string,
-): Promise<Institution[]> {
-  const data = await apiClient<InstitutionsResponse>(
-    `/api/learner/institutions?q=${encodeURIComponent(query.trim())}`,
-  );
-  // The backend's field is `id`. `_id` stays as a fallback for an older server.
-  return data.institutions.map((i) => ({
-    id: String(i.id ?? i._id ?? ""),
-    name: i.name,
-  }));
-}
 
 // The only keys PATCH /api/learner/profile accepts. Any extra key returns a 400.
 type ProfilePayload = {
   headline?: string;
   location?: string;
   skills?: string[];
-  institution?: {
-    name: string;
-    institutionId?: string;
-    programme?: string;
-    cohort?: string;
-  };
 };
 
 export function buildProfilePayload(data: OnboardingData): ProfilePayload {
@@ -60,15 +33,6 @@ export function buildProfilePayload(data: OnboardingData): ProfilePayload {
   if (data.location.trim()) payload.location = data.location.trim();
   if (data.skills.length) payload.skills = data.skills;
 
-  if (data.institution?.name) {
-    const institution: NonNullable<ProfilePayload["institution"]> = {
-      name: data.institution.name,
-    };
-    if (data.institution.id) institution.institutionId = data.institution.id;
-    if (data.programme) institution.programme = data.programme;
-    if (data.year) institution.cohort = data.year; // ASSUMPTION: year goes into cohort
-    payload.institution = institution;
-  }
   return payload;
 }
 
@@ -101,11 +65,8 @@ type ApiProject = {
   proofLink?: string;
   details?: Record<string, unknown>;
   teammates?: { name?: string; email?: string; role?: string }[];
-  decision?: { reason?: string; messageToLearner?: string };
   actions?: {
     edit?: boolean;
-    requestVerification?: boolean;
-    withdraw?: boolean;
     delete?: boolean;
   };
   createdAt?: string;
@@ -123,22 +84,10 @@ const knownStatuses: Status[] = [
 
 // One short line under each project, built from what the backend sends
 function projectMeta(p: ApiProject, status: Status) {
+  if (status === "draft") return "Draft · only you can see it";
   const when = timeAgo(p.updatedAt ?? p.createdAt);
-  const suffix = when ? ` · ${when}` : "";
-  switch (status) {
-    case "verified":
-      return `Verified${suffix}`;
-    case "pending":
-      return `Sent for verification${suffix}`;
-       case 'needs-changes':
-      return `Changes requested${p.decision?.reason ? `: ${p.decision.reason}` : ''}${suffix}`
-    case "team-confirmed":
-      return `Confirmed by teammates${suffix}`;
-    case "draft":
-      return "Draft · only you can see it";
-    default:
-      return p.teammates?.length ? "Team project" : "Personal project";
-  }
+  const kind = p.teammates?.length ? "Team project" : "Personal project";
+  return when ? `${kind} · ${when}` : kind;
 }
 
 // This is the only place that knows the backend's shape. If a field name differs, fix it here.
@@ -154,8 +103,6 @@ function toProject(p: ApiProject): Project {
     meta: projectMeta(p, status),
     actions: {
       edit: p.actions?.edit ?? false,
-      requestVerification: p.actions?.requestVerification ?? false,
-      withdraw: p.actions?.withdraw ?? false,
       delete: p.actions?.delete ?? false,
     },
   };
@@ -196,18 +143,9 @@ function buildProjectFields(
 
 export function buildProjectPayload(input: NewProject) {
   const isDraft = input.status === "draft";
-  const send = input.status === "pending";
   return {
     ...buildProjectFields(input, isDraft),
     ...(isDraft ? { draft: true } : {}),
-    ...(send
-      ? {
-          requestVerification: true,
-          ...(input.institutionId
-            ? { institutionId: input.institutionId }
-            : {}),
-        }
-      : {}),
   };
 }
 
@@ -229,24 +167,11 @@ export async function addProject(input: NewProject): Promise<Project> {
 export async function updateProject(
   id: string,
   input: Omit<NewProject, "status">,
-  publish?: { requestVerification: boolean; institutionId?: string },
+  publish = false,
 ): Promise<Project> {
   const body = {
     ...buildProjectFields(input),
-    // Finishing a draft: it stops being a draft, and is sent only if the learner asked for that
-    ...(publish
-      ? {
-          draft: false,
-          ...(publish.requestVerification
-            ? {
-                requestVerification: true,
-                ...(publish.institutionId
-                  ? { institutionId: publish.institutionId }
-                  : {}),
-              }
-            : {}),
-        }
-      : {}),
+    ...(publish ? { draft: false } : {}),
   };
   const data = await apiClient<{ item: ApiProject }>(
     `/api/learner/projects/${id}`,
@@ -262,20 +187,6 @@ export async function deleteProject(id: string): Promise<void> {
   await apiClient(`/api/learner/projects/${id}`, {
     method: "DELETE",
   });
-}
-
-export async function requestVerification(
-  id: string,
-  institutionId?: string,
-): Promise<Project> {
-  const data = await apiClient<{ item: ApiProject }>(
-    `/api/learner/projects/${id}/request-verification`,
-    {
-      method: "POST",
-      body: JSON.stringify(institutionId ? { institutionId } : {}),
-    },
-  );
-  return toProject(data.item);
 }
 
 function detailText(value: unknown): string {
@@ -296,7 +207,6 @@ function detailsToText(
 }
 
 function toProjectDetail(p: ApiProject): ProjectDetail {
-  const hasDecision = p.decision?.reason || p.decision?.messageToLearner;
   const rawStack = p.details?.techStack;
   return {
     ...toProject(p),
@@ -315,12 +225,6 @@ function toProjectDetail(p: ApiProject): ProjectDetail {
       email: t.email ?? "",
       role: t.role ?? "",
     })),
-    decision: hasDecision
-      ? {
-          reason: p.decision?.reason ?? "",
-          message: p.decision?.messageToLearner ?? "",
-        }
-      : undefined,
   };
 }
 
@@ -329,17 +233,6 @@ export async function getProject(id: string): Promise<ProjectDetail> {
     `/api/learner/projects/${id}`,
   );
   return toProjectDetail(data.item);
-}
-
-export async function withdrawRequest(id: string): Promise<Project> {
-  const data = await apiClient<{ item: ApiProject }>(
-    `/api/learner/projects/${id}/withdraw`,
-    {
-      method: "POST",
-      body: JSON.stringify({}),
-    },
-  );
-  return toProject(data.item);
 }
 
 // ---------- Dashboard ----------
@@ -360,7 +253,6 @@ type ApiDashboard = {
     achievements?: ApiStat;
     drafts?: number;
   };
-  banner?: { verified?: number; waiting?: number; needsChanges?: number };
   recentActivity?: ApiActivity[];
 };
 
@@ -386,11 +278,6 @@ export async function getDashboard(): Promise<Dashboard> {
       skills: toStat(data.stats?.skills),
       achievements: toStat(data.stats?.achievements),
     },
-    banner: {
-      verified: data.banner?.verified ?? 0,
-      waiting: data.banner?.waiting ?? 0,
-      needsChanges: data.banner?.needsChanges ?? 0,
-    },
     drafts: data.stats?.drafts ?? 0,
     activity: (data.recentActivity ?? []).map((a, i) => ({
       id: `${a.claimId ?? "event"}-${i}`,
@@ -402,53 +289,6 @@ export async function getDashboard(): Promise<Dashboard> {
       time: timeAgo(a.at),
     })),
   };
-}
-
-// ---------- Verification (all my claims) ----------
-
-type ApiClaim = {
-  id?: string;
-  _id?: string;
-  title?: string;
-  name?: string;
-  type?: string;
-  kind?: string;
-  itemType?: string;
-  status?: string;
-  projectId?: string;
-  itemId?: string;
-  refId?: string;
-  project?: { id?: string; _id?: string; title?: string };
-  updatedAt?: string;
-  createdAt?: string;
-};
-
-// The only place that knows the claims' backend shape. A wrong field name is fixed here.
-export async function getClaims(): Promise<Claim[]> {
-  const data = await apiClient<{ items?: ApiClaim[] }>("/api/learner/claims");
-  return (data.items ?? []).map((c, i) => {
-    const type = (c.type ?? c.kind ?? c.itemType ?? "").toLowerCase();
-    const isProject = type.includes("project");
-    const status = knownStatuses.includes(c.status as Status)
-      ? (c.status as Status)
-      : "self-reported";
-    const linkId =
-      c.projectId ??
-      c.itemId ??
-      c.refId ??
-      c.project?.id ??
-      c.project?._id ??
-      c.id ??
-      c._id;
-    return {
-      id: String(c.id ?? c._id ?? i),
-      title: c.title ?? c.name ?? c.project?.title ?? "Untitled",
-      kind: type ? type.charAt(0).toUpperCase() + type.slice(1) : "Item",
-      status,
-      updated: timeAgo(c.updatedAt ?? c.createdAt),
-      projectId: isProject && linkId ? String(linkId) : null,
-    };
-  });
 }
 
 // ---------- Sharing and public profile ----------
@@ -480,71 +320,7 @@ export async function saveHandle(handle: string): Promise<void> {
   await apiClient('/api/learner/profile', { method: 'PATCH', body: JSON.stringify({ handle }) })
 }
 
-type ApiPublicItem = {
-  id?: string
-  _id?: string
-  title?: string
-  name?: string
-  summary?: string
-  description?: string
-  status?: string
-  verifiedBy?: string | { name?: string; institutionName?: string }
-}
-
-type ApiPublicProfile = {
-  fullName?: string
-  handle?: string
-  headline?: string
-  location?: string
-  bio?: string
-  email?: string
-  institution?: string | { name?: string; programme?: string } | null
-  projects?: ApiPublicItem[]
-  certifications?: ApiPublicItem[]
-  achievements?: ApiPublicItem[]
-  skills?: (string | { name?: string; verified?: boolean })[]
-  stats?: { verified?: number; total?: number }
-  avatarUrl?: string | null
-}
-
-function toPublicItem(p: ApiPublicItem, i: number): PublicItem {
-  const status = knownStatuses.includes(p.status as Status) ? (p.status as Status) : 'self-reported'
-  const by = typeof p.verifiedBy === 'string' ? p.verifiedBy : (p.verifiedBy?.name ?? p.verifiedBy?.institutionName ?? '')
-  return {
-    id: String(p.id ?? p._id ?? i),
-    title: p.title ?? p.name ?? 'Untitled',
-    summary: p.summary ?? p.description ?? '',
-    status,
-    verifiedBy: by,
-  }
-}
-
-// The only place that knows the public profile's backend shape. A wrong field name is fixed here.
-export async function getPublicProfile(handle: string): Promise<PublicProfile> {
-  const data = await apiClient<{ profile: ApiPublicProfile }>(
-    `/api/public/profiles/${encodeURIComponent(handle)}`,
-    { auth: false },
-  )
-  const p = data.profile
-  const inst = p.institution
-  return {
-    fullName: p.fullName ?? '',
-    handle: p.handle ?? handle,
-    headline: p.headline ?? '',
-    location: p.location ?? '',
-    bio: p.bio ?? '',
-        avatarUrl: p.avatarUrl ?? null,
-    email: p.email ?? '',
-    institution: typeof inst === 'string' ? inst : [inst?.name, inst?.programme].filter(Boolean).join(' · '),
-    projects: (p.projects ?? []).map(toPublicItem),
-    certifications: (p.certifications ?? []).map(toPublicItem),
-    achievements: (p.achievements ?? []).map(toPublicItem),
-    skills: (p.skills ?? []).map((s) =>
-      typeof s === 'string' ? { name: s, verified: false } : { name: s.name ?? '', verified: Boolean(s.verified) },
-    ),
-    stats: { verified: p.stats?.verified ?? 0, total: p.stats?.total ?? 0 },
-  }
-}
+export { getPublicProfile } from './publicProfile'
 
 // ---------- Skills ----------
 
@@ -580,7 +356,6 @@ export type ItemKind = 'certifications' | 'achievements'
 
 function toItem(p: ApiProject): LearnerItem {
   const status = knownStatuses.includes(p.status as Status) ? (p.status as Status) : 'self-reported'
-  const hasDecision = p.decision?.reason || p.decision?.messageToLearner
   return {
     id: String(p.id ?? p._id ?? ''),
     title: p.title,
@@ -590,11 +365,8 @@ function toItem(p: ApiProject): LearnerItem {
     status,
     actions: {
       edit: p.actions?.edit ?? false,
-      requestVerification: p.actions?.requestVerification ?? false,
-      withdraw: p.actions?.withdraw ?? false,
       delete: p.actions?.delete ?? false,
     },
-    decision: hasDecision ? { reason: p.decision?.reason ?? '', message: p.decision?.messageToLearner ?? '' } : undefined,
   }
 }
 
@@ -623,22 +395,6 @@ export async function updateItem(kind: ItemKind, id: string, input: NewLearnerIt
   const data = await apiClient<{ item: ApiProject }>(`${itemPath(kind)}/${id}`, {
     method: 'PATCH',
     body: JSON.stringify(itemBody(input)),
-  })
-  return toItem(data.item)
-}
-
-export async function requestItemVerification(kind: ItemKind, id: string, institutionId?: string): Promise<LearnerItem> {
-  const data = await apiClient<{ item: ApiProject }>(`${itemPath(kind)}/${id}/request-verification`, {
-    method: 'POST',
-    body: JSON.stringify(institutionId ? { institutionId } : {}),
-  })
-  return toItem(data.item)
-}
-
-export async function withdrawItem(kind: ItemKind, id: string): Promise<LearnerItem> {
-  const data = await apiClient<{ item: ApiProject }>(`${itemPath(kind)}/${id}/withdraw`, {
-    method: 'POST',
-    body: JSON.stringify({}),
   })
   return toItem(data.item)
 }

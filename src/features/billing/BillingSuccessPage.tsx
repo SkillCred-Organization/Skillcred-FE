@@ -121,7 +121,7 @@ function PaymentConfirmation({ reference }: { reference: string }) {
           </dl>
           <div className="mt-4 flex items-start gap-2 rounded-xl bg-pending-bg p-3 text-sm text-ink">
             <ShieldCheck className="mt-0.5 size-4 shrink-0 text-pending-text" />
-            <p>Premium doesn't verify projects. Your institution still reviews every request.</p>
+            <p>Premium unlocks more room for your work. Skill verification is separate from payment.</p>
           </div>
         </>
       ),
