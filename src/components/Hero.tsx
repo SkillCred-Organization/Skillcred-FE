@@ -17,11 +17,11 @@ export default function Hero() {
             <span>Get the recognition<br />you deserve.</span>
           </h1>
           <p className="hero-description">
-            Add your projects, certifications and skills. Your school confirms
-            them. Then share one link that employers can trust.
+            Add your projects and skills, then prove them with a practical SkillCred
+            test. Pass it, and the skill shows as Verified on your profile.
           </p>
           <div className="hero-actions">
-            <Link className="landing-button button-primary" to="/user-type">Create an account</Link>
+            <Link className="landing-button button-primary" to="/signup">Create an account</Link>
             <a className="landing-button button-outline" href="#about">Learn more</a>
           </div>
         </div>
@@ -47,7 +47,7 @@ export default function Hero() {
           </div>
           <p className="hero-verification">
             <ShieldCheck aria-hidden="true" />
-            Verified by Lagos Tech Institute
+            Verified by SkillCred
           </p>
           <div className="hero-profile">
             <ProfileCard />

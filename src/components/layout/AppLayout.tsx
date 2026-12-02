@@ -28,7 +28,7 @@ export default function AppLayout() {
 
   const userId = user?.id
   useEffect(() => {
-    if (userId === undefined) return
+    if (userId === undefined || unverified) return
     let cancelled = false
     settingsApi
       .profile()
@@ -39,7 +39,7 @@ export default function AppLayout() {
     return () => {
       cancelled = true
     }
-  }, [userId])
+  }, [userId, unverified])
 
 
   if (checking) {

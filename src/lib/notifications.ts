@@ -60,12 +60,7 @@ export function notificationTarget(n: AppNotification): string | null {
       if (claimType === 'project' && claimId) return `/app/projects/${claimId}`
       if (claimType === 'certification') return '/app/certifications'
       if (claimType === 'achievement') return '/app/achievements'
-      return '/app/verification'
-    case 'verification.requested':
-      return claimId ? `/admin/claims/${claimId}` : '/admin/queue'
-    case 'institution.approved':
-    case 'institution.rejected':
-      return '/admin/institution'
+      return '/app/skills'
     default:
       return null
   }

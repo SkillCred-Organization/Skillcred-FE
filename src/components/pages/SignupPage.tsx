@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { GraduationCap, LockKeyhole, Mail, UserRound } from 'lucide-react'
+import { LockKeyhole, Mail, UserRound } from 'lucide-react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import AuthPageLayout from './AuthPageLayout'
 import GoogleAuthButton from './GoogleAuthButton'
@@ -30,14 +30,13 @@ export default function SignupPage() {
     } catch (error) { failure(error) }
   }
   return <AuthPageLayout><section className="auth-panel auth-signup">
-    <h1>Create your account</h1><p className="auth-description">It takes about 2 minutes.</p>
-    <div className="auth-role"><GraduationCap aria-hidden="true" /><span><strong>Learner</strong> account</span><Link className="auth-link" to="/user-type" aria-label="Change account type">Change</Link></div>
+    <h1>Create your account</h1><p className="auth-description">Free for anyone. It takes about 2 minutes.</p>
     <AuthAlert message={message} focusOnShow />
     <GoogleAuthButton label="Continue with Google" disabled={isSubmitting} onBusyChange={setGoogleBusy} requiresConsent={!acceptedTerms} onConsentRequired={() => { void trigger('acceptedTerms', { shouldFocus: true }) }} onError={failure} onCredential={async credential => {
       setMessage('')
       const response = await authApi.google({ credential, role: 'learner', acceptedTerms: getValues('acceptedTerms') })
       navigate(authDestination(acceptSession(response), 'signup'), { replace: true })
-      trackEvent('sign_up', { method: 'google', account_type: response.user.role })
+      trackEvent('sign_up', { method: 'google', account_type: response.user.role === 'learner' ? 'learner' : undefined })
     }} />
     <AuthDivider />
     <form className="auth-form" noValidate aria-busy={isSubmitting} onSubmit={handleSubmit(submit)}>

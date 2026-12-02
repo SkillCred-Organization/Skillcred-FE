@@ -5,7 +5,7 @@ import { useForm } from 'react-hook-form'
 import AuthPageLayout from './AuthPageLayout'
 import GoogleAuthButton from './GoogleAuthButton'
 import { Agreement, AuthAlert, AuthDivider, AuthField, AuthSubmit, TermsText } from './AuthControls'
-import { authApi, authDestination, type AuthResponse, type AuthUser } from '../../lib/auth'
+import { authApi, authDestination, type AuthResponse } from '../../lib/auth'
 import { ApiError } from '../../lib/apiClient'
 import { applyFieldErrors, emailRules } from '../../lib/authForm'
 import { useAuth } from '../../features/auth/authContext'
@@ -18,7 +18,6 @@ export default function LoginPage() {
   const [invalidCredentials, setInvalidCredentials] = useState(false)
   const [googleBusy, setGoogleBusy] = useState(false)
   const [googleCredential, setGoogleCredential] = useState('')
-  const [role, setRole] = useState<AuthUser['role']>('learner')
   const [acceptedTerms, setAcceptedTerms] = useState(false)
   const [setupBusy, setSetupBusy] = useState(false)
   const { acceptSession } = useAuth()
@@ -26,7 +25,7 @@ export default function LoginPage() {
   const location = useLocation()
   function success(response: AuthResponse, flow: 'login' | 'signup' = 'login', method: 'password' | 'google' = 'password') {
     navigate(authDestination(acceptSession(response), flow, location.state?.from), { replace: true })
-    trackEvent(flow === 'signup' ? 'sign_up' : 'login', { method, account_type: response.user.role })
+    trackEvent(flow === 'signup' ? 'sign_up' : 'login', { method, account_type: response.user.role === 'learner' ? 'learner' : undefined })
   }
   function failure(error: unknown, method: 'password' | 'google' = 'password') {
     const apiError = applyFieldErrors(error, setError, ['email', 'password'])
@@ -52,19 +51,15 @@ export default function LoginPage() {
   async function completeGoogle() {
     if (!acceptedTerms) { setMessage('Accept the Terms and Privacy Policy to continue.'); return }
     setSetupBusy(true); setMessage('')
-    try { success(await authApi.google({ credential: googleCredential, role, acceptedTerms }), 'signup', 'google') }
+    try { success(await authApi.google({ credential: googleCredential, role: 'learner', acceptedTerms }), 'signup', 'google') }
     catch (error) { failure(error, 'google') }
     finally { setSetupBusy(false) }
   }
   return <AuthPageLayout><section className={`auth-panel auth-login ${message ? 'has-error' : ''}`}>
     <h1>{googleCredential ? 'Complete your account' : 'Welcome back'}</h1>
-    <p className="auth-description">{googleCredential ? 'Choose the account that fits you.' : 'Log in to your SkillCred account.'}</p>
+    <p className="auth-description">{googleCredential ? 'Accept the terms to start building your profile.' : 'Log in to your SkillCred account.'}</p>
     <AuthAlert message={message} detail={invalidCredentials ? 'Try again or reset your password.' : undefined} />
     {googleCredential ? <form className="auth-google-setup" onSubmit={e => { e.preventDefault(); void completeGoogle() }}>
-      <fieldset className="auth-fields" disabled={setupBusy}><legend className="sr-only">Account type</legend>
-        <label className="auth-choice-card"><input type="radio" name="googleRole" checked={role === 'learner'} onChange={() => setRole('learner')} /><span className="auth-choice-title">I’m a learner or graduate</span></label>
-        <label className="auth-choice-card"><input type="radio" name="googleRole" checked={role === 'admin'} onChange={() => setRole('admin')} /><span className="auth-choice-title">I represent an institution</span></label>
-      </fieldset>
       <Agreement checked={acceptedTerms} disabled={setupBusy} onChange={e => { setAcceptedTerms(e.target.checked); if (e.target.checked) setMessage('') }}><TermsText /></Agreement>
       <AuthSubmit busy={setupBusy} busyText="Creating account…">Create account</AuthSubmit>
     </form> : <>
@@ -79,6 +74,6 @@ export default function LoginPage() {
         <AuthSubmit busy={isSubmitting || googleBusy} busyText={googleBusy ? 'Connecting to Google…' : 'Logging in…'}>Log in</AuthSubmit>
       </form>
     </>}
-    <p className="auth-footer">New to SkillCred? <Link className="auth-link" to="/user-type">Create an account</Link></p>
+    <p className="auth-footer">New to SkillCred? <Link className="auth-link" to="/signup">Create an account</Link></p>
   </section></AuthPageLayout>
 }

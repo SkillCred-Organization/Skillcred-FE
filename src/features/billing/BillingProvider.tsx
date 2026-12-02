@@ -35,6 +35,6 @@ export default function BillingProvider({ children }: { children: ReactNode }) {
   const { user, loading, error } = useAuth()
   const learner = user?.role === 'learner'
   // Remount on account/session changes so another learner never inherits this plan.
-  const session = learner ? `${user.id}:${tokenStore.get()}` : 'signed-out-or-admin'
+  const session = learner ? `${user.id}:${tokenStore.get()}` : 'no-learner-session'
   return <LearnerBilling key={session} enabled={learner && user.emailVerified && !loading && !error}>{children}</LearnerBilling>
 }

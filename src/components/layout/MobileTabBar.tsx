@@ -4,7 +4,7 @@ import { NavLink } from 'react-router-dom'
 const tabs = [
   { to: '/app/dashboard', label: 'Home', icon: House },
   { to: '/app/projects', label: 'Projects', icon: Folder },
-  { to: '/app/verification', label: 'Verify', icon: ShieldCheck },
+  { to: '/app/skills', label: 'Skills', icon: ShieldCheck },
   { to: '/app/profile', label: 'Profile', icon: User },
 ]
 

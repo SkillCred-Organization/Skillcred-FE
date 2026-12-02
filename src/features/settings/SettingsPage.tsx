@@ -17,7 +17,7 @@ import {
   PersonAvatar,
   ResourceState,
   Unavailable,
-} from "../admin/AdminUI";
+} from "../../components/ui/Workspace";
 import { DataExport, PasswordSettings } from "./SettingsSections";
 import EmailNotificationSettings from "./EmailNotificationsSetting";
 import "../../workspace.css";

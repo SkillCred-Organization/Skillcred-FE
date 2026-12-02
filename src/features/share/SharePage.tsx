@@ -169,8 +169,8 @@ export default function SharePage() {
                   <Toggle
                     checked={settings.showPendingAndSelfReported}
                     onChange={(v) => change('showPendingAndSelfReported', v)}
-                    label="Show items that aren't verified yet"
-                    description="Pending and self-reported items appear with their label."
+                    label="Show self-reported work"
+                    description="Include work you added to your profile."
                   />
                 </div>
                 <div className="py-3">

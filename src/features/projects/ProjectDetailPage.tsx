@@ -1,60 +1,16 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ExternalLink, Folder, TriangleAlert } from "lucide-react";
-import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import EmptyState from "../../components/ui/EmptyState";
-import InlineAlert from "../../components/ui/InlineAlert";
 import Skeleton from "../../components/ui/Skeleton";
-import { useToast } from "../../components/ui/toastContext";
-import {
-  getProject,
-  requestVerification,
-  withdrawRequest,
-} from "../../lib/api";
+import { getProject } from "../../lib/api";
 import { ApiError } from "../../lib/apiClient";
-import { errorText, needsInstitution } from "../../lib/errors";
 import { formatMonth } from "../../lib/format";
 import { projectTracks } from "../../lib/options";
 import type { ProjectDetail } from "../../types";
 import ProjectManageActions from "./ProjectManageActions";
 import { detailFields } from "../../lib/projectFields";
-import ChooseInstitutionModal from "./ChooseInstitutionModal";
-
-function Timeline({ status }: { status: ProjectDetail["status"] }) {
-  const sent = [
-    "pending",
-    "needs-changes",
-    "verified",
-    "team-confirmed",
-  ].includes(status);
-  if (!sent)
-    return (
-      <p className="text-sm text-ink-muted">Not sent for verification yet.</p>
-    );
-  const steps = [
-    { label: "Submitted", done: true },
-    {
-      label: "Reviewed by your institution",
-      done: status === "verified" || status === "needs-changes",
-    },
-    { label: "Verified", done: status === "verified" },
-  ];
-  return (
-    <ol className="space-y-3">
-      {steps.map((s) => (
-        <li key={s.label} className="flex items-center gap-3 text-sm">
-          <span
-            className={`size-3 shrink-0 rounded-full ${s.done ? "bg-accent" : "border border-field-border bg-white"}`}
-          />
-          <span className={s.done ? "text-ink" : "text-ink-muted"}>
-            {s.label}
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
 
 function Row({ label, value }: { label: string; value: string }) {
   if (!value) return null;
@@ -68,14 +24,11 @@ function Row({ label, value }: { label: string; value: string }) {
 
 export default function ProjectDetailPage() {
   const { id = "" } = useParams();
-  const toast = useToast();
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "missing" | "error">(
     "loading",
   );
-  const [busy, setBusy] = useState<"request" | "withdraw" | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [choosing, setChoosing] = useState(false);
   const [searchParams] = useSearchParams();
 
   useEffect(() => {
@@ -96,35 +49,6 @@ export default function ProjectDetailPage() {
       cancelled = true;
     };
   }, [id, attempt]);
-
-  async function send(institutionId?: string) {
-    if (!project) return;
-    const updated = await requestVerification(project.id, institutionId);
-    setProject((current) => (current ? { ...current, ...updated } : current));
-    toast.success("Sent to your institution for verification.");
-  }
-
-  async function run(kind: "request" | "withdraw") {
-    if (!project) return;
-    setBusy(kind);
-    try {
-      if (kind === "request") {
-        await send();
-      } else {
-        const updated = await withdrawRequest(project.id);
-        setProject((current) =>
-          current ? { ...current, ...updated } : current,
-        );
-        toast.success("Request withdrawn. The project is Self-reported again.");
-      }
-    } catch (err) {
-      if (kind === "request" && needsInstitution(err)) setChoosing(true);
-      else
-        toast.error(errorText(err, "Something went wrong. Please try again."));
-    } finally {
-      setBusy(null);
-    }
-  }
 
   const back = (
     <Link
@@ -204,30 +128,9 @@ export default function ProjectDetailPage() {
       <header className="mb-4">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-semibold text-ink">{project.title}</h1>
-          <Badge status={project.status} />
         </div>
         <p className="mt-1 text-sm text-ink-muted">{project.summary}</p>
         <div className="mt-4 flex flex-wrap gap-2">
-          {project.actions.requestVerification && (
-            <Button
-              loading={busy === "request"}
-              disabled={busy === "withdraw"}
-              onClick={() => run("request")}
-            >
-              Request verification
-            </Button>
-          )}
-          {project.actions.withdraw && (
-            <Button
-              variant="outline"
-              loading={busy === "withdraw"}
-              disabled={busy === "request"}
-              onClick={() => run("withdraw")}
-            >
-              Withdraw request
-            </Button>
-          )}
-
           <ProjectManageActions
             project={project}
             onUpdated={setProject}
@@ -235,18 +138,6 @@ export default function ProjectDetailPage() {
           />
         </div>
       </header>
-
-      {project.status === "needs-changes" && project.decision && (
-        <InlineAlert
-          variant="error"
-          title={
-            project.decision.reason || "Your institution asked for changes"
-          }
-          className="mb-4"
-        >
-          {project.decision.message}
-        </InlineAlert>
-      )}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
         <div className="space-y-4">
@@ -355,15 +246,9 @@ export default function ProjectDetailPage() {
           <h2 className="mb-3 text-base font-semibold text-ink">
             Verification
           </h2>
-          <Timeline status={project.status} />
+          <p className="text-sm text-ink-muted">Projects showcase your work. Skill tests are separate from adding a project.</p><Link className="mt-3 inline-block text-brand underline" to="/app/skills">View your skills</Link>
         </aside>
       </div>
-      {choosing && (
-        <ChooseInstitutionModal
-          onClose={() => setChoosing(false)}
-          onSend={send}
-        />
-      )}
     </div>
   );
 }

@@ -32,7 +32,7 @@ for (const width of [375, 1024, 1440]) {
     expect(authorizations.length).toBeGreaterThan(0)
     expect(authorizations.every(value => value === undefined)).toBe(true)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    await expect(section.getByRole('link', { name: 'Get Started Free' })).toHaveAttribute('href', '/user-type')
+    await expect(section.getByRole('link', { name: 'Get Started Free' })).toHaveAttribute('href', '/signup')
     await section.getByRole('link', { name: 'Explore Premium' }).click()
     await expect(page).toHaveURL(/\/login$/)
     expect(await page.evaluate(() => window.history.state.usr.from)).toBe('/app/billing')

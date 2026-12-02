@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bell, Building2, Info, ShieldCheck, TriangleAlert, Users } from 'lucide-react'
+import { Bell, Info, ShieldCheck, TriangleAlert, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import {
   getNotifications,
@@ -16,8 +16,6 @@ const iconFor: Record<string, { icon: LucideIcon; style: string }> = {
   'verification.verified': { icon: ShieldCheck, style: 'bg-verified-bg text-verified-text' },
   'verification.changes_requested': { icon: TriangleAlert, style: 'bg-changes-bg text-changes-text' },
   'verification.requested': { icon: Users, style: 'bg-confirmed-bg text-confirmed-text' },
-  'institution.approved': { icon: Building2, style: 'bg-verified-bg text-verified-text' },
-  'institution.rejected': { icon: Building2, style: 'bg-changes-bg text-changes-text' },
 }
 const defaultIcon = { icon: Info, style: 'bg-sand text-ink-muted' }
 

@@ -4,8 +4,7 @@ import { Link } from "react-router-dom";
 import Logo from "./Logo";
 
 const links = [
-  { href: "#learners", label: "For learners" },
-  { href: "#institutions", label: "For institutions" },
+  { href: "#how-it-works", label: "How it works" },
   { href: "#pricing", label: "Pricing" },
   { href: "#about", label: "About us" },
 ];
@@ -38,7 +37,7 @@ export default function Navbar() {
         </ul>
         <div className="desktop-nav nav-actions">
           <Link className="login-link" to="/login">Log in</Link>
-          <Link className="landing-button button-primary" to="/user-type">Get started</Link>
+          <Link className="landing-button button-primary" to="/signup">Get started</Link>
         </div>
         <button
           ref={menuButton}
@@ -56,7 +55,7 @@ export default function Navbar() {
             <a key={href} href={href} onClick={closeMenu}>{label}</a>
           ))}
           <Link to="/login" onClick={closeMenu}>Log in</Link>
-          <Link className="landing-button button-primary" to="/user-type" onClick={closeMenu}>
+          <Link className="landing-button button-primary" to="/signup" onClick={closeMenu}>
             Get started
           </Link>
         </div>

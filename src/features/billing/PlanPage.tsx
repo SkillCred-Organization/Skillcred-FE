@@ -32,10 +32,10 @@ export default function PlanPage() {
     }
   }, [plansAttempt])
 
-  if (user?.role === 'admin') {
+  if (user?.role !== 'learner') {
     return (
       <div className="mx-auto max-w-4xl">
-        <EmptyState icon={TriangleAlert} title="Billing is for learners" message="Institution accounts don't have a plan." />
+        <EmptyState icon={TriangleAlert} title="Billing is for learners" message="Sign in with a learner account to view billing." />
       </div>
     )
   }
@@ -47,14 +47,14 @@ export default function PlanPage() {
     ['Price', freePlan ? formatNaira(freePlan.priceNgn) : '', premiumPlan ? `${formatNaira(premiumPlan.priceNgn)} once` : ''],
     ['Projects', `Up to ${freeLimit}`, 'Unlimited'],
     ['Public profile and link', '✓', '✓'],
-    ['Submit for verification', '✓', '✓ Same review'],
+    ['Skills on your profile', '✓', '✓'],
     ['Existing projects', 'Kept', 'Kept'],
   ]
   const benefits = [
     'Lifetime Premium access with unlimited projects.',
     'Keep your existing projects and public profile.',
     'Share your profile with employers.',
-    'Submit projects for institutional verification under the same review process.',
+    'Add skills and showcase your work on your public profile.',
   ]
 
   return (
@@ -179,7 +179,7 @@ export default function PlanPage() {
 
               <div className="order-4 flex items-start gap-2 rounded-xl bg-pending-bg p-4 text-sm text-ink">
                 <ShieldCheck className="mt-0.5 size-4 shrink-0 text-pending-text" />
-                <p>Premium never verifies a project. Your institution still reviews every request, on every plan.</p>
+                <p>Premium gives you more room to showcase your work. Skill tests are separate and free on every plan.</p>
               </div>
             </div>
           </div>
