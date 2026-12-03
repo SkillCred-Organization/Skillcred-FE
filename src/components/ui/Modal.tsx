@@ -6,7 +6,7 @@ type ModalProps = {
   title: string
   onClose: () => void
   header?: ReactNode
-  footer: ReactNode
+  footer?: ReactNode
   children: ReactNode
   compact?: boolean
 }
