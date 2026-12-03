@@ -29,7 +29,8 @@ import BillingSuccessPage from "./features/billing/BillingSuccessPage";
 import NotificationsPage from "./features/notifications/NotificationsPage";
 import AuthPageLayout from "./components/pages/AuthPageLayout";
 import AccountDeletedPage from "./components/pages/AccountDeletedPage";
-
+import SkillDetailPage from "./features/skills/SkillDetailPage";
+import SkillResultPage from "./features/skills/SkillResultPage";
 
 export default function App() {
   return (
@@ -59,12 +60,14 @@ export default function App() {
       <Route element={<RequireAuth role="learner" />}>
         <Route path="/billing/success" element={<AuthPageLayout><BillingSuccessPage /></AuthPageLayout>} />
         <Route path="/app" element={<AppLayout />}>
+            <Route path="/skills/result" element={<SkillResultPage />} />
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="projects" element={<ProjectsPage />} />
           <Route path="projects/:id" element={<ProjectDetailPage />} />
           <Route path="certifications" element={<CertificationsPage />} />
           <Route path="skills" element={<SkillsPage />} />
+                    <Route path="skills/:id" element={<SkillDetailPage />} />
           <Route path="achievements" element={<AchievementsPage />} />
           <Route path="verification" element={<Navigate to="/app/skills" replace />} />
           <Route path="share" element={<SharePage />} />
