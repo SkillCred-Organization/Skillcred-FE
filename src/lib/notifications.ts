@@ -61,6 +61,13 @@ export function notificationTarget(n: AppNotification): string | null {
       if (claimType === 'certification') return '/app/certifications'
       if (claimType === 'achievement') return '/app/achievements'
       return '/app/skills'
+
+          case 'assessment.passed':
+    case 'assessment.failed': {
+      const skillId = str(n.data.skillId)
+      return skillId ? `/app/skills/${skillId}` : '/app/skills'
+    }
+    
     default:
       return null
   }
