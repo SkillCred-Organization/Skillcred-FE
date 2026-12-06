@@ -30,7 +30,7 @@ import type { BillingMe } from '../../lib/billing'
 import UpgradeModal from '../billing/UpgradeModal'
 import { useBilling } from '../billing/useBilling'
 import NotificationBell from '../notifications/NotificationBell'
-
+import SkillsBanner from './SkillsBanner'
 
 const activityStyle: Record<Activity['kind'], { icon: LucideIcon; style: string }> = {
   verified: { icon: ShieldCheck, style: 'bg-verified-bg text-verified-text' },
@@ -108,6 +108,8 @@ function DashboardContent({ data, onAdd, billing }: ContentProps) {
 
   return (
     <>
+    <SkillsBanner />
+    
       {isEmpty ? (
         data.drafts > 0 ? (
           <InlineAlert

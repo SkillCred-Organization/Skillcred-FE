@@ -22,7 +22,7 @@ const matches = (s: Skill, f: Filter) => {
   return status === 'added' || status === 'in-progress'
 }
 
-function AddSkillModal({ owned, onClose, onAdded }: { owned: Set<string>; onClose: () => void; onAdded: () => void }) {
+function AddSkillModal({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
   const toast = useToast()
   const [q, setQ] = useState('')
   const [results, setResults] = useState<Skill[] | null>(null)
@@ -61,7 +61,7 @@ function AddSkillModal({ owned, onClose, onAdded }: { owned: Set<string>; onClos
     }
   }
 
-  const available = (results ?? []).filter((s) => !owned.has(s.id))
+  const available = (results ?? []).filter((s) => (s.mine))
 
   return (
     <Modal title="Add a skill" onClose={onClose}>
@@ -220,9 +220,8 @@ export default function SkillsPage() {
         </>
       )}
 
-      {adding && (
-        <AddSkillModal owned={new Set((skills ?? []).map((s) => s.id))} onClose={() => setAdding(false)} onAdded={reload} />
-      )}
+      {adding && <AddSkillModal onClose={() => setAdding(false)} onAdded={reload} />}
+
     </div>
   )
 }
