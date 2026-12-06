@@ -31,6 +31,8 @@ import AuthPageLayout from "./components/pages/AuthPageLayout";
 import AccountDeletedPage from "./components/pages/AccountDeletedPage";
 import SkillDetailPage from "./features/skills/SkillDetailPage";
 import SkillResultPage from "./features/skills/SkillResultPage";
+import PortfolioSettingsPage from "./features/portfolio/PortfolioSettingsPage";
+
 
 export default function App() {
   return (
@@ -59,8 +61,8 @@ export default function App() {
       </Route>
       <Route element={<RequireAuth role="learner" />}>
         <Route path="/billing/success" element={<AuthPageLayout><BillingSuccessPage /></AuthPageLayout>} />
+                    <Route path="/skills/result" element={<SkillResultPage />} />
         <Route path="/app" element={<AppLayout />}>
-            <Route path="/skills/result" element={<SkillResultPage />} />
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="projects" element={<ProjectsPage />} />
@@ -75,6 +77,7 @@ export default function App() {
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="billing" element={<PlanPage />} />
+                    <Route path="portfolio" element={<PortfolioSettingsPage />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />
