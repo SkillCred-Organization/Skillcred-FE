@@ -11,9 +11,18 @@ export type SkillMine = {
   passedAt: string | null
 }
 
-export type Skill = { id: string; name: string; category: string; mine: SkillMine | null }
+export type Skill = {
+  id: string
+  name: string
+  category: string
+  description: string
+  provider: string
+  canTakeTest: boolean
+  mine: SkillMine | null
+}
 
 export type Area = { name: string; percent: number; rating: 'strong' | 'needs_work' }
+export type FocusArea = { name: string; tip: string }
 
 export type SkillResult = {
   id: string
@@ -21,28 +30,30 @@ export type SkillResult = {
   status: string
   provider: string
   passed: boolean
+  timedOut: boolean
   score: number | null
   passingScore: number | null
   percent: number | null
   credentialUrl: string | null
   timeTakenSeconds: number | null
   areas: Area[]
-  feedback: { summary: string; focusAreas: string[] } | null
-  createdAt: string
+  feedback: { summary: string; focusAreas: FocusArea[] } | null
 }
 
-/* ---------- Normalisers: the ONLY place that knows the backend's field names ---------- */
+export type AttemptSummary = { id: string; status: string; percent: number | null; passed: boolean; submittedAt: string }
+
+export type SkillsSummary = { added: number; passed: number; failed: number; inProgress: number; notTaken: number }
+
+/* ---------- Normalisers: the only place that knows the backend's field names ---------- */
 
 type Raw = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
 
-const list = (data: unknown, ...keys: string[]): Raw[] => {
-  if (Array.isArray(data)) return data as Raw[]
-  const obj = (data ?? {}) as Raw
-  for (const k of keys) if (Array.isArray(obj[k])) return obj[k] as Raw[]
-  return []
+const items = (data: unknown): Raw[] => {
+  const list = (data as Raw | null)?.items
+  return Array.isArray(list) ? (list as Raw[]) : []
 }
 
-function normaliseMine(m: Raw | null | undefined): SkillMine | null {
+function normaliseMine(m: Raw | null): SkillMine | null {
   if (!m) return null
   return {
     status: (m.status as SkillStatus) ?? 'added',
@@ -55,21 +66,27 @@ function normaliseMine(m: Raw | null | undefined): SkillMine | null {
 }
 
 function normaliseSkill(r: Raw): Skill {
+  // The catalogue and /api/skills/:id carry a `mine` block. GET /api/skills lists the same fields flat.
+  const source: Raw | null = r.mine ?? (r.status ? r : null)
   return {
-    id: String(r.id ?? r._id ?? r.skillId ?? ''),
+    id: String(r.id ?? ''),
     name: r.name ?? '',
     category: r.category ?? '',
-    mine: normaliseMine(r.mine),
+    description: r.description ?? '',
+    provider: r.provider ?? '',
+    canTakeTest: r.canTakeTest !== false,
+    mine: normaliseMine(source),
   }
 }
 
 function normaliseResult(r: Raw): SkillResult {
   return {
-    id: String(r.id ?? r._id ?? ''),
-    skillId: String(r.skillId ?? r.skill?.id ?? r.skill?._id ?? ''),
+    id: String(r.id ?? ''),
+    skillId: String(r.skillId ?? ''),
     status: r.status ?? '',
     provider: r.provider ?? '',
     passed: Boolean(r.passed),
+    timedOut: Boolean(r.timedOut) || r.status === 'timed-out',
     score: r.score ?? null,
     passingScore: r.passingScore ?? null,
     percent: r.percent ?? null,
@@ -81,56 +98,60 @@ function normaliseResult(r: Raw): SkillResult {
       rating: a.rating === 'needs_work' ? 'needs_work' : 'strong',
     })),
     feedback: r.feedback
-      ? { summary: r.feedback.summary ?? '', focusAreas: r.feedback.focusAreas ?? [] }
+      ? {
+          summary: r.feedback.summary ?? '',
+          focusAreas: (r.feedback.focusAreas ?? []).map((f: Raw) => ({ name: f.name ?? '', tip: f.tip ?? '' })),
+        }
       : null,
-    createdAt: r.createdAt ?? r.completedAt ?? '',
   }
 }
 
 /* ---------- Calls ---------- */
 
 export async function getMySkills(): Promise<Skill[]> {
-  return list(await apiClient<unknown>('/api/skills'), 'skills', 'items').map(normaliseSkill)
+  return items(await apiClient<unknown>('/api/skills')).map(normaliseSkill)
 }
 
 export async function getCatalogue(q: string): Promise<Skill[]> {
   const query = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''
-  return list(await apiClient<unknown>(`/api/skills/catalogue${query}`), 'skills', 'catalogue', 'items').map(normaliseSkill)
+  return items(await apiClient<unknown>(`/api/skills/catalogue${query}`)).map(normaliseSkill)
 }
 
-export async function addSkill(skillId: string) {
-  return apiClient<unknown>('/api/skills', { method: 'POST', body: JSON.stringify({ skillId }) })
-}
+export const getSkillsSummary = () => apiClient<SkillsSummary>('/api/skills/summary')
+
+export const addSkill = (skillId: string) =>
+  apiClient<unknown>('/api/skills', { method: 'POST', body: JSON.stringify({ skillId }) })
 
 export async function getSkill(id: string): Promise<Skill> {
   const data = await apiClient<Raw>(`/api/skills/${encodeURIComponent(id)}`)
   return normaliseSkill(data.skill ?? data)
 }
 
-export async function getSkillAttempts(id: string): Promise<SkillResult[]> {
+export async function getSkillAttempts(id: string): Promise<AttemptSummary[]> {
   const data = await apiClient<unknown>(`/api/skills/${encodeURIComponent(id)}/attempts`)
-  return list(data, 'attempts', 'results').map(normaliseResult)
+  return items(data).map((a) => ({
+    id: String(a.id ?? ''),
+    status: a.status ?? '',
+    percent: a.percent ?? null,
+    passed: Boolean(a.passed),
+    submittedAt: a.submittedAt ?? '',
+  }))
 }
 
-// { result } when marked, { attempt } while Vera's result has not reached us yet
-export async function getAttemptByRef(ref: string): Promise<{ result: SkillResult | null }> {
+// { attempt } while Vera's result has not reached us, { result } when it has
+export async function getAttemptByRef(ref: string): Promise<SkillResult | null> {
   const data = await apiClient<Raw>(`/api/attempts/by-ref/${encodeURIComponent(ref)}`)
-  return { result: data.result ? normaliseResult(data.result) : null }
+  return data.result ? normaliseResult(data.result) : null
 }
 
-// Gets a fresh one-time link and sends the browser to Vera. Never store or show the link.
+// Gets a fresh one-time link and sends the browser to Vera. The link is never stored or shown.
 export async function startTest(skillId: string): Promise<void> {
-  const data = await apiClient<{ url: string; ref: string; attemptId: string }>(
-    `/api/skills/${encodeURIComponent(skillId)}/take-test`,
-    { method: 'POST', body: JSON.stringify({}) },
-  )
+  const data = await apiClient<{ url: string }>(`/api/skills/${encodeURIComponent(skillId)}/take-test`, {
+    method: 'POST',
+    body: JSON.stringify({}),
+  })
   if (typeof data.url !== 'string' || !/^https:\/\//i.test(data.url)) {
     throw new Error('The test address was not valid.')
-  }
-  try {
-    sessionStorage.setItem(`skill-ref:${data.ref}`, skillId) // so the result page can offer Retake
-  } catch {
-    /* storage unavailable */
   }
   window.location.assign(data.url)
 }
@@ -140,12 +161,16 @@ export async function startTest(skillId: string): Promise<void> {
 export function testErrorText(err: unknown) {
   const code = err instanceof ApiError ? err.code : undefined
   switch (code) {
+    case 'EMAIL_NOT_VERIFIED':
+      return 'Verify your email first, then take the test.'
     case 'SKILL_NOT_ADDED':
       return 'Add this skill first, then take the test.'
     case 'VERA_TEST_UNKNOWN':
       return 'This test is not available yet.'
     case 'VERA_UNAVAILABLE':
       return 'Something went wrong, please try again.'
+    case 'RATE_LIMITED':
+      return 'Try again later.'
     default:
       return err instanceof ApiError && err.message ? err.message : 'Something went wrong, please try again.'
   }

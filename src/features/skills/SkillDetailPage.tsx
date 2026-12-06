@@ -16,12 +16,12 @@ import {
   statusStyle,
   testErrorText,
 } from '../../lib/skills'
-import type { Skill, SkillResult } from '../../lib/skills'
+import type { AttemptSummary, Skill} from '../../lib/skills'
 
 export default function SkillDetailPage() {
   const { id = '' } = useParams()
   const [skill, setSkill] = useState<Skill | null>(null)
-  const [attempts, setAttempts] = useState<SkillResult[]>([])
+  const [attempts, setAttempts] = useState<AttemptSummary[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [starting, setStarting] = useState(false)
   const [testError, setTestError] = useState('')
@@ -30,7 +30,7 @@ export default function SkillDetailPage() {
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([getSkill(id), getSkillAttempts(id).catch(() => [] as SkillResult[])])
+    Promise.all([getSkill(id), getSkillAttempts(id).catch(() => [] as AttemptSummary[])])
       .then(([s, a]) => {
         if (cancelled) return
         setSkill(s)
@@ -40,6 +40,8 @@ export default function SkillDetailPage() {
       .catch(() => {
         if (!cancelled) setState('error')
       })
+
+  
     return () => {
       cancelled = true
     }
@@ -58,6 +60,9 @@ export default function SkillDetailPage() {
   }
 
   const status = skill?.mine?.status ?? 'added'
+
+      const pastScore = (a: AttemptSummary) =>
+    a.percent === null ? 'No score' : skill?.provider === 'vera' ? `${a.percent * 10} / 1000` : `${a.percent}%`
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -145,12 +150,11 @@ export default function SkillDetailPage() {
                 </a>
               )}
             </div>
-            {hideTest && <p className="mt-3 text-sm text-ink-muted">Tests aren&apos;t available right now.</p>}
-            {!hideTest && (
-              <p className="mt-3 text-xs text-ink-muted">
-                The test opens on Vera. You&apos;ll come back here with your result.
-              </p>
-            )}
+                          {!hideTest && skill.canTakeTest && (
+                <Button loading={starting} onClick={take}>
+                  {status === 'failed' ? 'Retake test' : status === 'passed' ? 'Take test again' : status === 'in-progress' ? 'Continue test' : 'Take test'}
+                </Button>
+              )}
           </section>
 
           {attempts.length > 0 && (
@@ -159,10 +163,8 @@ export default function SkillDetailPage() {
               <ul className="mt-3 divide-y divide-line">
                 {attempts.map((a) => (
                   <li key={a.id} className="flex items-center justify-between gap-3 py-3 text-sm">
-                    <span className="text-ink">
-                      {a.score !== null ? `${a.score} / 1000` : a.percent !== null ? `${a.percent}%` : 'No score'}
-                    </span>
-                    <span className="text-ink-muted">{formatDate(a.createdAt)}</span>
+                                       <span className="text-ink">{pastScore(a)}</span>
+                    <span className="text-ink-muted">{formatDate(a.submittedAt)}</span>
                     <span className={a.passed ? 'text-verified-text' : 'text-changes-text'}>
                       {a.passed ? 'Passed' : 'Not passed'}
                     </span>

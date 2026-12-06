@@ -29,17 +29,17 @@ export default function SkillResultPage() {
       try {
         const res = await getAttemptByRef(ref)
         if (cancelled) return
-        if (res.result) {
-          setResult(res.result)
+        if (res) {
+          setResult(res)
           setPhase('done')
           return
         }
         tries += 1
-        if (tries >= 20) {
+        if (tries >= 24) {
           setPhase('slow') // about a minute
           return
         }
-        timer = setTimeout(check, 3000)
+        timer = setTimeout(check, 2500)
       } catch (err) {
         if (cancelled) return
         setPhase(err instanceof ApiError && err.status === 404 ? 'missing' : 'error')
@@ -54,23 +54,14 @@ export default function SkillResultPage() {
   }, [ref])
 
   const current: Phase = ref ? phase : 'missing'
-  const skillId =
-    result?.skillId ||
-    (() => {
-      try {
-        return sessionStorage.getItem(`skill-ref:${ref}`) ?? ''
-      } catch {
-        return ''
-      }
-    })()
-  const backTo = skillId ? `/app/skills/${skillId}` : '/app/skills'
+  const backTo = result?.skillId ? `/app/skills/${result.skillId}` : '/app/skills'
 
   async function retake() {
-    if (!skillId) return
+    if (!result?.skillId) return
     setRetrying(true)
     setRetryError('')
     try {
-      await startTest(skillId)
+      await startTest(result.skillId)
     } catch (err) {
       setRetrying(false)
       setRetryError(testErrorText(err))
@@ -83,7 +74,7 @@ export default function SkillResultPage() {
       slow: {
         icon: Clock,
         title: 'Your result is taking longer than usual',
-        text: 'It will show in your skills page, and you will get a notification.',
+        text: "It'll show in your skills and you'll get a notification.",
       },
       missing: { icon: TriangleAlert, title: "We couldn't find that result", text: 'The link is missing or does not belong to your account.' },
       error: { icon: TriangleAlert, title: "We couldn't check your result", text: 'Please try again in a moment.' },
@@ -113,9 +104,15 @@ export default function SkillResultPage() {
   const scoreLine =
     result.score !== null
       ? `${result.score} / 1000${result.passingScore !== null ? ` · pass mark ${result.passingScore}` : ''}`
-      : result.percent !== null
+      : result.provider !== 'vera' && result.percent !== null
         ? `${result.percent}%`
         : ''
+
+  const title = result.timedOut
+    ? "This test wasn't finished in time"
+    : result.passed
+      ? 'You passed. This skill is now Verified'
+      : "You didn't pass this time"
 
   return (
     <div className="mx-auto w-full max-w-xl space-y-4">
@@ -127,13 +124,12 @@ export default function SkillResultPage() {
         >
           {result.passed ? <Check className="size-6" /> : <TriangleAlert className="size-6" />}
         </span>
-        <h1 className="text-2xl font-semibold text-ink">
-          {result.passed ? 'You passed. This skill is now Verified' : "You didn't pass this time"}
-        </h1>
+        <h1 className="text-2xl font-semibold text-ink">{title}</h1>
         {scoreLine && <p className="mt-2 text-sm text-ink">{scoreLine}</p>}
         {result.timeTakenSeconds !== null && (
-          <p className="text-xs text-ink-muted">Time taken: {Math.round(result.timeTakenSeconds / 60)} min</p>
+          <p className="text-xs text-ink-muted">Time taken: {Math.max(1, Math.round(result.timeTakenSeconds / 60))} min</p>
         )}
+        {result.timedOut && <p className="mt-2 text-sm text-ink-muted">You can start again whenever you are ready.</p>}
 
         {result.areas.length > 0 && (
           <div className="mt-5">
@@ -166,9 +162,11 @@ export default function SkillResultPage() {
             {result.feedback.focusAreas.length > 0 && (
               <>
                 <p className="mt-3 font-medium">Focus on</p>
-                <ul className="mt-1 list-disc space-y-1 pl-5">
+                <ul className="mt-1 space-y-1.5">
                   {result.feedback.focusAreas.map((f) => (
-                    <li key={f}>{f}</li>
+                    <li key={f.name}>
+                      <span className="font-medium">{f.name}.</span> {f.tip}
+                    </li>
                   ))}
                 </ul>
               </>
@@ -179,7 +177,7 @@ export default function SkillResultPage() {
         {retryError && <p className="mt-4 text-sm text-error">{retryError}</p>}
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
-          {!result.passed && skillId && (
+          {!result.passed && result.skillId && (
             <Button loading={retrying} onClick={retake}>
               Retake test
             </Button>
@@ -190,7 +188,7 @@ export default function SkillResultPage() {
             </a>
           )}
           <Link to={backTo} className="text-sm font-medium text-brand">
-            {skillId ? 'Back to skill' : 'Back to skills'}
+            Back to skill
           </Link>
         </div>
       </section>
