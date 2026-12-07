@@ -1,33 +1,114 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
-import { Plus, Star, TriangleAlert, X } from 'lucide-react'
-import Badge from '../../components/ui/Badge'
+import { Link } from 'react-router-dom'
+import { Plus, Star, TriangleAlert } from 'lucide-react'
 import Button from '../../components/ui/Button'
 import ChoiceChip from '../../components/ui/ChoiceChip'
 import EmptyState from '../../components/ui/EmptyState'
 import Input from '../../components/ui/Input'
+import Modal from '../../components/ui/Modal'
 import Skeleton from '../../components/ui/Skeleton'
 import { useToast } from '../../components/ui/toastContext'
-import { getSkills, saveSkills } from '../../lib/api'
+import { addSkill, getCatalogue, getMySkills, scoreText, statusLabel, statusStyle } from '../../lib/skills'
+import type { Skill } from '../../lib/skills'
 import { errorText } from '../../lib/errors'
-import type { SkillItem } from '../../types'
 
-const MAX_SKILLS = 20
-type Filter = 'all' | 'verified' | 'self-reported'
+type Filter = 'all' | 'passed' | 'untested' | 'failed'
 
-export default function SkillsPage() {
+const matches = (s: Skill, f: Filter) => {
+  const status = s.mine?.status ?? 'added'
+  if (f === 'all') return true
+  if (f === 'passed') return status === 'passed'
+  if (f === 'failed') return status === 'failed'
+  return status === 'added' || status === 'in-progress'
+}
+
+function AddSkillModal({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
   const toast = useToast()
-  const [skills, setSkills] = useState<SkillItem[] | null>(null)
-  const [error, setError] = useState(false)
-  const [attempt, setAttempt] = useState(0)
-  const [filter, setFilter] = useState<Filter>('all')
-  const [text, setText] = useState('')
-  const [inputError, setInputError] = useState('')
-  const [saving, setSaving] = useState(false)
+  const [q, setQ] = useState('')
+  const [results, setResults] = useState<Skill[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [adding, setAdding] = useState('')
 
   useEffect(() => {
     let cancelled = false
-    getSkills()
+    const timer = setTimeout(() => {
+      getCatalogue(q)
+        .then((r) => {
+          if (!cancelled) setResults(r)
+                      setFailed(false)
+
+        })
+        .catch(() => {
+          if (!cancelled) setFailed(true)
+        })
+    }, 300)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [q])
+
+  async function add(skill: Skill) {
+    setAdding(skill.id)
+    try {
+      await addSkill(skill.id)
+      toast.success(`${skill.name} added.`)
+      onAdded()
+      onClose()
+    } catch (err) {
+      toast.error(errorText(err, "Couldn't add that skill. Please try again."))
+      setAdding('')
+    }
+  }
+
+  const available = (results ?? []).filter((s) => (s.mine))
+
+  return (
+    <Modal title="Add a skill" onClose={onClose}>
+      <div className="space-y-4">
+        <Input
+          label="Search skills"
+          placeholder="e.g. TypeScript, Python, SQL"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          autoComplete="off"
+        />
+        {failed ? (
+          <p className="text-sm text-ink-muted">Couldn&apos;t load skills. Please try again.</p>
+        ) : results === null ? (
+          <Skeleton className="h-24 w-full" />
+        ) : available.length === 0 ? (
+          <p className="text-sm text-ink-muted">No skills found.</p>
+        ) : (
+          <ul className="max-h-80 divide-y divide-line overflow-y-auto rounded-xl border border-line">
+            {available.map((s) => (
+              <li key={s.id} className="flex items-center gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-ink">{s.name}</p>
+                  {s.category && <p className="text-xs text-ink-muted">{s.category}</p>}
+                </div>
+                <Button size="sm" variant="outline" loading={adding === s.id} onClick={() => add(s)}>
+                  Add
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+export default function SkillsPage() {
+  const [skills, setSkills] = useState<Skill[] | null>(null)
+  const [error, setError] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [filter, setFilter] = useState<Filter>('all')
+  const [adding, setAdding] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    getMySkills()
       .then((list) => {
         if (!cancelled) setSkills(list)
       })
@@ -39,77 +120,27 @@ export default function SkillsPage() {
     }
   }, [attempt])
 
-  async function update(next: SkillItem[], success: string) {
-    setSaving(true)
-    try {
-      await saveSkills(next.map((s) => s.name))
-      setSkills(next)
-      toast.success(success)
-      return true
-    } catch (err) {
-      toast.error(errorText(err, "Couldn't save your skills. Please try again."))
-      return false
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  async function add(event: FormEvent) {
-    event.preventDefault()
-    const name = text.trim()
-    if (!skills) return
-    if (!name) {
-      setInputError('Type a skill first.')
-      return
-    }
-    if (skills.some((s) => s.name.toLowerCase() === name.toLowerCase())) {
-      setInputError('You already added that skill.')
-      return
-    }
-    if (skills.length >= MAX_SKILLS) {
-      setInputError(`You can add up to ${MAX_SKILLS} skills.`)
-      return
-    }
-    const ok = await update([...skills, { name, verified: false }], 'Skill added.')
-    if (ok) {
-      setText('')
-      setInputError('')
-    }
-  }
-
-  function remove(name: string) {
-    if (!skills) return
-    void update(skills.filter((s) => s.name !== name), 'Skill removed.')
-  }
-
-  const countFor = (f: Filter) =>
-    skills ? skills.filter((s) => f === 'all' || (f === 'verified' ? s.verified : !s.verified)).length : undefined
-  const visible = (skills ?? []).filter((s) => filter === 'all' || (filter === 'verified' ? s.verified : !s.verified))
+  const reload = () => setAttempt((a) => a + 1)
+  const count = (f: Filter) => (skills ? skills.filter((s) => matches(s, f)).length : undefined)
+  const visible = (skills ?? []).filter((s) => matches(s, filter))
+  const verified = skills ? skills.filter((s) => s.mine?.status === 'passed').length : 0
 
   return (
     <div className="mx-auto max-w-5xl">
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">Skills</h1>
-        <p className="text-sm text-ink-muted">Add and manage the skills you want to showcase on your profile.</p>
-      </header>
-
-      <form onSubmit={add} className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-start">
-        <Input
-          className="flex-1"
-          label="Add a skill"
-          placeholder="e.g. Python, Figma, SQL"
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value)
-            setInputError('')
-          }}
-          error={inputError}
-          autoComplete="off"
-        />
-        <Button type="submit" loading={saving} icon={<Plus className="size-4" />} className="sm:mt-7">
+      <header className="mb-6 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-ink">Skills</h1>
+          <p className="text-sm text-ink-muted">A skill shows as Verified after you pass its practical test.</p>
+          {skills && skills.length > 0 && (
+            <p className="mt-1 text-xs text-ink-muted">
+              {verified} of {skills.length} skills verified
+            </p>
+          )}
+        </div>
+        <Button icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
           Add skill
         </Button>
-      </form>
+      </header>
 
       {error ? (
         <EmptyState
@@ -122,7 +153,7 @@ export default function SkillsPage() {
               onClick={() => {
                 setError(false)
                 setSkills(null)
-                setAttempt((a) => a + 1)
+                reload()
               }}
             >
               Retry
@@ -130,8 +161,8 @@ export default function SkillsPage() {
           }
         />
       ) : skills === null ? (
-        <div role="status" aria-label="Loading skills" className="grid gap-3 sm:grid-cols-2">
-          {[1, 2, 3, 4].map((n) => (
+        <div role="status" aria-label="Loading skills" className="space-y-3">
+          {[1, 2, 3].map((n) => (
             <Skeleton key={n} className="h-16 w-full" />
           ))}
         </div>
@@ -139,56 +170,58 @@ export default function SkillsPage() {
         <EmptyState
           icon={Star}
           title="No skills yet"
-          message="Skills appear here as you add projects. You can also add skills yourself."
+          message="Add a skill, then take its practical test to get it verified."
+          action={<Button onClick={() => setAdding(true)}>Add skill</Button>}
         />
       ) : (
         <>
           <div className="mb-4 flex flex-wrap gap-2">
-            <ChoiceChip label="All" count={countFor('all')} selected={filter === 'all'} onClick={() => setFilter('all')} />
-            <ChoiceChip
-              label="Verified"
-              count={countFor('verified')}
-              selected={filter === 'verified'}
-              onClick={() => setFilter('verified')}
-            />
-            <ChoiceChip
-              label="Self-reported"
-              count={countFor('self-reported')}
-              selected={filter === 'self-reported'}
-              onClick={() => setFilter('self-reported')}
-            />
+            {(
+              [
+                ['all', 'All'],
+                ['passed', 'Verified'],
+                ['untested', 'Not tested'],
+                ['failed', 'Not passed'],
+              ] as [Filter, string][]
+            ).map(([value, label]) => (
+              <ChoiceChip key={value} label={label} count={count(value)} selected={filter === value} onClick={() => setFilter(value)} />
+            ))}
           </div>
           {visible.length === 0 ? (
-            <p className="py-8 text-center text-sm text-ink-muted">No skills with this status.</p>
+            <p className="py-8 text-center text-sm text-ink-muted">No skills here.</p>
           ) : (
-            <ul className="grid gap-3 sm:grid-cols-2">
-              {visible.map((s) => (
-                <li key={s.name} className="flex items-center gap-3 rounded-xl border border-line bg-white p-4">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-plum-bg text-plum-text">
-                    <Star className="size-4" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-ink">{s.name}</p>
-                    <p className="text-xs text-ink-muted">{s.verified ? 'Verification recorded on SkillCred' : 'Added by you'}</p>
-                  </div>
-                  <Badge status={s.verified ? 'verified' : 'self-reported'} />
-                  {!s.verified && (
-                    <button
-                      type="button"
-                      aria-label={`Remove ${s.name}`}
-                      disabled={saving}
-                      onClick={() => remove(s.name)}
-                      className="flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-cream"
+            <ul className="space-y-3">
+              {visible.map((s) => {
+                const status = s.mine?.status ?? 'added'
+                return (
+                  <li key={s.id}>
+                    <Link
+                      to={`/app/skills/${s.id}`}
+                      className="flex items-center gap-3 rounded-xl border border-line bg-white p-4 hover:bg-cream"
                     >
-                      <X className="size-4" />
-                    </button>
-                  )}
-                </li>
-              ))}
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-cream text-ink-muted">
+                        <Star className="size-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium text-ink">{s.name}</p>
+                        <p className="text-xs text-ink-muted">
+                          {[s.category, scoreText(s.mine)].filter(Boolean).join(' · ')}
+                        </p>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${statusStyle[status]}`}>
+                        {statusLabel[status]}
+                      </span>
+                    </Link>
+                  </li>
+                )
+              })}
             </ul>
           )}
         </>
       )}
+
+      {adding && <AddSkillModal onClose={() => setAdding(false)} onAdded={reload} />}
+
     </div>
   )
 }

@@ -29,6 +29,9 @@ import BillingSuccessPage from "./features/billing/BillingSuccessPage";
 import NotificationsPage from "./features/notifications/NotificationsPage";
 import AuthPageLayout from "./components/pages/AuthPageLayout";
 import AccountDeletedPage from "./components/pages/AccountDeletedPage";
+import SkillDetailPage from "./features/skills/SkillDetailPage";
+import SkillResultPage from "./features/skills/SkillResultPage";
+import PortfolioSettingsPage from "./features/portfolio/PortfolioSettingsPage";
 
 
 export default function App() {
@@ -58,6 +61,7 @@ export default function App() {
       </Route>
       <Route element={<RequireAuth role="learner" />}>
         <Route path="/billing/success" element={<AuthPageLayout><BillingSuccessPage /></AuthPageLayout>} />
+                    <Route path="/skills/result" element={<SkillResultPage />} />
         <Route path="/app" element={<AppLayout />}>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<DashboardPage />} />
@@ -65,6 +69,7 @@ export default function App() {
           <Route path="projects/:id" element={<ProjectDetailPage />} />
           <Route path="certifications" element={<CertificationsPage />} />
           <Route path="skills" element={<SkillsPage />} />
+                    <Route path="skills/:id" element={<SkillDetailPage />} />
           <Route path="achievements" element={<AchievementsPage />} />
           <Route path="verification" element={<Navigate to="/app/skills" replace />} />
           <Route path="share" element={<SharePage />} />
@@ -72,6 +77,7 @@ export default function App() {
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="billing" element={<PlanPage />} />
+                    <Route path="portfolio" element={<PortfolioSettingsPage />} />
         </Route>
       </Route>
       <Route path="*" element={<NotFoundPage />} />

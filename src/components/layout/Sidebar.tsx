@@ -1,4 +1,4 @@
-import { Award, Code, Folder, House, LogOut, PanelLeft, Share2, SlidersHorizontal, Star } from 'lucide-react'
+import { Award, Code, Folder, House, LogOut, PanelLeft, Share2, SlidersHorizontal, Star, Briefcase } from 'lucide-react'
 import UserAvatar from '../ui/UserAvatar'
 import { useAuth } from '../../features/auth/authContext'
 import NavItem from './NavItem'
@@ -36,6 +36,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
         <NavItem to="/app/certifications" icon={Award} label="Certifications" collapsed={collapsed} />
         <NavItem to="/app/skills" icon={Code} label="Skills" collapsed={collapsed} />
         <NavItem to="/app/achievements" icon={Star} label="Achievements" collapsed={collapsed} />
+                <NavItem to="/app/portfolio" icon={Briefcase} label="Portfolio" collapsed={collapsed} />
       </nav>
 
       <div className="mt-auto flex flex-col gap-1">
