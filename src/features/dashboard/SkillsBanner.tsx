@@ -1,24 +1,8 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ShieldCheck } from 'lucide-react'
-import { getSkillsSummary } from '../../lib/skills'
 import type { SkillsSummary } from '../../lib/skills'
 
-export default function SkillsBanner() {
-  const [s, setS] = useState<SkillsSummary | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    getSkillsSummary()
-      .then((r) => {
-        if (!cancelled) setS(r)
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
+export default function SkillsBanner({ summary: s }: { summary: SkillsSummary | null }) {
   if (!s) return null
   const percent = s.added > 0 ? Math.round((s.passed / s.added) * 100) : 0
 
