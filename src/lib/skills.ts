@@ -19,6 +19,7 @@ export type Skill = {
   provider: string
   canTakeTest: boolean
   mine: SkillMine | null
+      lastAttempt: { id: string; passed: boolean } | null
 }
 
 export type Area = { name: string; percent: number; rating: 'strong' | 'needs_work' }
@@ -76,6 +77,7 @@ function normaliseSkill(r: Raw): Skill {
     provider: r.provider ?? '',
     canTakeTest: r.canTakeTest !== false,
     mine: normaliseMine(source),
+        lastAttempt: r.lastAttempt?.id ? { id: String(r.lastAttempt.id), passed: Boolean(r.lastAttempt.passed) } : null,
   }
 }
 
@@ -144,6 +146,12 @@ export async function getAttemptByRef(ref: string): Promise<SkillResult | null> 
   return data.result ? normaliseResult(data.result) : null
 }
 
+export async function getAttemptById(id: string): Promise<SkillResult | null> {
+  const data = await apiClient<Raw>(`/api/attempts/${encodeURIComponent(id)}`)
+  const r = data.result ?? (data.id ? data : null)
+  return r ? normaliseResult(r) : null
+}
+
 // Gets a fresh one-time link and sends the browser to Vera. The link is never stored or shown.
 export async function startTest(skillId: string): Promise<void> {
   const data = await apiClient<{ url: string }>(`/api/skills/${encodeURIComponent(skillId)}/take-test`, {
@@ -154,6 +162,18 @@ export async function startTest(skillId: string): Promise<void> {
     throw new Error('The test address was not valid.')
   }
   window.location.assign(data.url)
+}
+
+export async function addSkills(ids: string[]): Promise<number> {
+  let failed = 0
+  for (const id of ids) {
+    try {
+      await addSkill(id)
+    } catch {
+      failed += 1
+    }
+  }
+  return failed
 }
 
 /* ---------- Helpers ---------- */

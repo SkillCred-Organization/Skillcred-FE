@@ -31,6 +31,9 @@ import UpgradeModal from '../billing/UpgradeModal'
 import { useBilling } from '../billing/useBilling'
 import NotificationBell from '../notifications/NotificationBell'
 import SkillsBanner from './SkillsBanner'
+import { useSkillsSummary } from '../skills/useSkillsSummary'
+import type { SkillsSummary } from '../../lib/skills'
+
 
 const activityStyle: Record<Activity['kind'], { icon: LucideIcon; style: string }> = {
   verified: { icon: ShieldCheck, style: 'bg-verified-bg text-verified-text' },
@@ -40,12 +43,18 @@ const activityStyle: Record<Activity['kind'], { icon: LucideIcon; style: string 
   info: { icon: Info, style: 'bg-sand text-ink-muted' },
 }
 
-function statCardsFor(d: Dashboard) {
+function statCardsFor(d: Dashboard, skills: SkillsSummary | null) {
   const sub = (s: DashboardStat) => (s.total === 0 ? 'None yet' : `${s.verified} verified`)
   return [
     { icon: Folder, tone: 'apricot', label: 'Projects', value: d.stats.projects.total, sub: d.stats.projects.total ? 'On your profile' : 'None yet' },
     { icon: Award, tone: 'sage', label: 'Certifications', value: d.stats.certifications.total, sub: d.stats.certifications.total ? 'On your profile' : 'None yet' },
-    { icon: Star, tone: 'plum', label: 'Skills', value: d.stats.skills.total, sub: sub(d.stats.skills) },
+    {
+      icon: Star,
+      tone: 'plum',
+      label: 'Skills',
+      value: skills ? skills.added : d.stats.skills.total,
+      sub: skills ? (skills.added === 0 ? 'None yet' : `${skills.passed} verified`) : sub(d.stats.skills),
+    },
     { icon: GraduationCap, tone: 'info', label: 'Achievements', value: d.stats.achievements.total, sub: d.stats.achievements.total ? 'On your profile' : 'None yet' },
   ] as const
 }
@@ -103,12 +112,13 @@ type ContentProps = { data: Dashboard; onAdd: () => void; billing: BillingMe | n
 function DashboardContent({ data, onAdd, billing }: ContentProps) {
   const { user } = useAuth()
   const navigate = useNavigate()
+    const skillsSummary = useSkillsSummary()
   const isEmpty =
     data.stats.projects.total + data.stats.certifications.total + data.stats.achievements.total === 0
 
   return (
     <>
-    <SkillsBanner />
+    <SkillsBanner summary={skillsSummary}/>
     
       {isEmpty ? (
         data.drafts > 0 ? (
@@ -135,7 +145,7 @@ function DashboardContent({ data, onAdd, billing }: ContentProps) {
       )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {statCardsFor(data).map((stat) => (
+        {statCardsFor(data, skillsSummary).map((stat) => (
           <StatCard key={stat.label} {...stat} />
         ))}
       </div>
