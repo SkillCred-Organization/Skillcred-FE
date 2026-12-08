@@ -63,7 +63,16 @@ export default function App() {
         <Route path="/onboarding" element={<OnboardingPage />} />
       </Route>
       <Route element={<RequireAuth role="learner" />}>
-        <Route path="/billing/success" element={<AuthPageLayout><BillingSuccessPage /></AuthPageLayout>} />
+        <Route
+          path="/billing/success"
+          element={
+            <AuthPageLayout>
+              <BillingSuccessPage />
+            </AuthPageLayout>
+          }
+        />
+        <Route element={<AppLayout />}></Route>
+        <Route path="/skills/result" element={<SkillResultPage />} />
         <Route path="/app" element={<AppLayout />}>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<DashboardPage />} />
