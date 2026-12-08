@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Check, Clock, TriangleAlert } from 'lucide-react'
 import Button from '../../components/ui/Button'
 import { ApiError } from '../../lib/apiClient'
-import { getAttemptByRef, startTest, testErrorText } from '../../lib/skills'
+import { getAttemptById, getAttemptByRef, startTest, testErrorText } from '../../lib/skills'
 import type { SkillResult } from '../../lib/skills'
 
 type Phase = 'marking' | 'done' | 'slow' | 'missing' | 'error'
@@ -13,12 +13,14 @@ const linkButton =
 
 export default function SkillResultPage() {
   const [params] = useSearchParams()
+  const { id = '' } = useParams()
   const ref = params.get('ref') ?? ''
   const [phase, setPhase] = useState<Phase>('marking')
   const [result, setResult] = useState<SkillResult | null>(null)
   const [retrying, setRetrying] = useState(false)
   const [retryError, setRetryError] = useState('')
 
+  // Coming back from Vera: poll by ref until the result arrives
   useEffect(() => {
     if (!ref) return
     let cancelled = false
@@ -53,7 +55,29 @@ export default function SkillResultPage() {
     }
   }, [ref])
 
-  const current: Phase = ref ? phase : 'missing'
+  // Opening an old result by its id (View result / View feedback)
+  useEffect(() => {
+    if (ref || !id) return
+    let cancelled = false
+    getAttemptById(id)
+      .then((r) => {
+        if (cancelled) return
+        if (r) {
+          setResult(r)
+          setPhase('done')
+        } else {
+          setPhase('missing')
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setPhase(err instanceof ApiError && err.status === 404 ? 'missing' : 'error')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [ref, id])
+
+  const current: Phase = ref || id ? phase : 'missing'
   const backTo = result?.skillId ? `/app/skills/${result.skillId}` : '/app/skills'
 
   async function retake() {
