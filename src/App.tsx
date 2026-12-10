@@ -40,7 +40,10 @@ export default function App() {
       <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
-      <Route path="/signup/learner" element={<Navigate to="/signup" replace />} />
+      <Route
+        path="/signup/learner"
+        element={<Navigate to="/signup" replace />}
+      />
       <Route path="/user-type" element={<Navigate to="/signup" replace />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset/check-email" element={<ResetCheckEmailPage />} />
@@ -69,9 +72,13 @@ export default function App() {
           <Route path="projects/:id" element={<ProjectDetailPage />} />
           <Route path="certifications" element={<CertificationsPage />} />
           <Route path="skills" element={<SkillsPage />} />
-                    <Route path="skills/:id" element={<SkillDetailPage />} />
+          <Route path="skills/:id" element={<SkillDetailPage />} />
+          <Route path="results/:id" element={<SkillResultPage />} />
           <Route path="achievements" element={<AchievementsPage />} />
-          <Route path="verification" element={<Navigate to="/app/skills" replace />} />
+          <Route
+            path="verification"
+            element={<Navigate to="/app/skills" replace />}
+          />
           <Route path="share" element={<SharePage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
@@ -83,7 +90,10 @@ export default function App() {
       <Route path="*" element={<NotFoundPage />} />
       <Route path="/u/:handle" element={<PublicProfilePage />} />
       <Route path="/p/:handle" element={<PublicProfilePage portfolio />} />
-      <Route path="/p/:handle/projects/:projectId" element={<PublicProfilePage portfolio />} />
+      <Route
+        path="/p/:handle/projects/:projectId"
+        element={<PublicProfilePage portfolio />}
+      />
     </Routes>
   );
 }
