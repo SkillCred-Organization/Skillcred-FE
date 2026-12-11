@@ -125,6 +125,7 @@ export type PublicProfile = {
   openToWork?: boolean
   links?: { label: string; url: string }[]
   cvUrl?: string
+  contactEnabled?: boolean
   projects: PublicItem[]
   certifications: PublicItem[]
   achievements: PublicItem[]

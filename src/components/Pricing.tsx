@@ -9,12 +9,14 @@ async function loadPricing() {
   const free = data.plans?.find(plan => plan.id === 'free')
   const premium = data.plans?.find(plan => plan.id === 'premium')
   const valid = (plan?: Plan) => plan && Number.isFinite(plan.priceNgn) && plan.priceNgn >= 0
-    && (plan.projectLimit === null || (Number.isInteger(plan.projectLimit) && plan.projectLimit >= 0))
+    && (plan.projectLimit == null || (Number.isInteger(plan.projectLimit) && plan.projectLimit >= 0))
   if (!valid(free) || !valid(premium) || !/^[A-Z]{3}$/.test(data.currency)) throw new Error('Plan details are unavailable.')
   return { ...data, free: free!, premium: premium! }
 }
 
-const limitLabel = (limit: number | null) => limit === null ? 'Unlimited projects' : `Up to ${limit} ${limit === 1 ? 'project' : 'projects'}`
+const limitLabel = (limit: number | null | undefined) => limit === undefined
+  ? 'Project portfolio'
+  : limit === null ? 'Unlimited projects' : `Up to ${limit} ${limit === 1 ? 'project' : 'projects'}`
 
 export default function Pricing() {
   const { data, loading, error, reload } = useResource(loadPricing)

@@ -156,7 +156,6 @@ export async function getAttemptById(id: string): Promise<SkillResult | null> {
 export async function startTest(skillId: string): Promise<void> {
   const data = await apiClient<{ url: string }>(`/api/skills/${encodeURIComponent(skillId)}/take-test`, {
     method: 'POST',
-    body: JSON.stringify({}),
   })
   if (typeof data.url !== 'string' || !/^https:\/\//i.test(data.url)) {
     throw new Error('The test address was not valid.')

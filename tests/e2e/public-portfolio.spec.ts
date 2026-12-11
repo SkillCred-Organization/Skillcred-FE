@@ -14,8 +14,8 @@ const portfolio = {
     { id: 'private-draft', title: 'Private draft', status: 'draft' },
   ],
   skills: [
-    { name: 'React', tested: 'Vera', score: 850, percent: 85, passedAt: '2026-11-01', credentialUrl: 'https://credentials.example.test/react' },
-    { name: 'HTML', tested: 'SkillCred', score: null, percent: 90, passedAt: '2026-11-01', credentialUrl: null },
+    { name: 'React', verified: true, tested: 'Vera', score: 850, percent: 85, passedAt: '2026-11-01', credentialUrl: 'https://credentials.example.test/react' },
+    { name: 'HTML', verified: true, tested: 'SkillCred', score: null, percent: 90, passedAt: '2026-11-01', credentialUrl: null },
   ],
   certifications: [{ id: 'cert-1', title: 'Web accessibility', description: 'Completed a practical course.' }], achievements: [],
 }
@@ -41,7 +41,7 @@ for (const width of [375, 768, 1440]) {
     await expect(cv).toHaveAttribute('target', '_blank')
     await expect(cv).toHaveAttribute('rel', 'noopener noreferrer')
     await expect(page.getByText('Open the CV, then use its download option.')).toBeVisible()
-    await expect(page.getByRole('button', { name: /contact|message/i })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /Contact Lívia/ })).toBeVisible()
     await expect(page.locator('.public-published-email')).toHaveCount(0)
     await expect(page.getByText('Vera · 850/1000')).toBeVisible()
     await expect(page.getByText('SkillCred · 90%')).toBeVisible()
