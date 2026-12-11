@@ -5,7 +5,6 @@ import { useNavigate } from 'react-router-dom'
 import AuthPageLayout from '../../components/pages/AuthPageLayout'
 import { AuthAlert, AuthField, AuthSubmit } from '../../components/pages/AuthControls'
 import { saveOnboarding } from '../../lib/api'
-import { saveListedSkills } from '../../lib/listedSkills'
 import { uploadAvatar } from '../../lib/avatar'
 import { setAvatar, useAvatarUrl } from '../../lib/avatarStore'
 import { useAuth } from '../auth/authContext'
@@ -44,7 +43,7 @@ export default function OnboardingPage() {
   function addSkill(value: string) {
     const name = value.trim().replace(/\s+/g, ' ')
     if (!name) return
-    if (name.length > 40) { setSkillError('Use 40 characters or fewer for each skill.'); return }
+    if (name.length > 60) { setSkillError('Keep each skill under 60 characters.'); return }
     if (skills.some(skill => skill.toLowerCase() === name.toLowerCase())) { setQuery(''); return }
     if (skills.length >= 20) { setSkillError('You can add up to 20 skills. Remove one before adding another.'); return }
     setSkills(current => [...current, name]); setQuery(''); setSkillError('')
@@ -53,8 +52,7 @@ export default function OnboardingPage() {
     if (saving || uploading) return
     setSaving(true); setError('')
     try {
-      await saveOnboarding({ ...getValues(), skills: [] })
-      await saveListedSkills(skills)
+      await saveOnboarding({ ...getValues(), skills })
       if (user) localStorage.setItem(onboardingKey(user.id), '1')
       navigate('/app/dashboard', { replace: true })
     } catch (cause) {
@@ -65,7 +63,7 @@ export default function OnboardingPage() {
   return <AuthPageLayout><section className="auth-panel setup-panel">
     <p className="setup-step">Step {step} of 2</p>
     <h1>{step === 1 ? 'Tell us about you' : 'Add your skills'}</h1>
-    <p className="auth-description">{step === 1 ? 'This appears at the top of your profile. You can change it later.' : 'Add your skills now. Tests are optional and available for supported skills.'}</p>
+    <p className="auth-description">{step === 1 ? 'This appears at the top of your profile. You can change it later.' : 'Add your skills now. Take a free practical test for any of them whenever you’re ready.'}</p>
     <AuthAlert message={error} focusOnShow />
     <form className="setup-form" noValidate onSubmit={event => {
       event.preventDefault()

@@ -187,7 +187,9 @@ export function testErrorText(err: unknown) {
     case 'VERA_TEST_UNKNOWN':
       return 'This test is not available yet.'
     case 'VERA_UNAVAILABLE':
-      return 'Something went wrong, please try again.'
+      return 'Vera could not be reached. Please try again.'
+    case 'VERA_NOT_CONFIGURED':
+      return 'Tests are not switched on right now.'
     case 'RATE_LIMITED':
       return 'Try again later.'
     default:
@@ -217,4 +219,38 @@ export function scoreText(mine: SkillMine | null) {
   if (mine.bestScore !== null) return `${mine.bestScore} / 1000`
   if (mine.bestPercent !== null) return `${mine.bestPercent}%`
   return ''
+}
+
+export type ListedSkill = {
+  name: string
+  verified: boolean
+  status: SkillStatus | null
+  testSkillId: string | null
+  credentialUrl: string | null
+}
+
+const toListed = (r: Raw): ListedSkill => ({
+  name: r.name ?? '',
+  verified: Boolean(r.verified),
+  status: r.status ?? null,
+  testSkillId: r.testSkillId ? String(r.testSkillId) : null,
+  credentialUrl: r.credentialUrl ?? null,
+})
+
+export async function getListedSkills(): Promise<ListedSkill[]> {
+  return items(await apiClient<unknown>('/api/skills/listed')).map(toListed)
+}
+
+export const listSkill = (name: string) =>
+  apiClient<unknown>('/api/skills/listed', { method: 'POST', body: JSON.stringify({ name }) })
+
+export const unlistSkill = (name: string) =>
+  apiClient<unknown>(`/api/skills/listed?name=${encodeURIComponent(name)}`, { method: 'DELETE' })
+
+export function listErrorText(err: unknown) {
+  const code = err instanceof ApiError ? err.code : undefined
+  if (code === 'SKILL_ALREADY_LISTED') return 'You already listed that skill.'
+  if (code === 'SKILL_LIMIT') return 'You can list up to 20 skills. Remove one first.'
+  if (code === 'EMAIL_NOT_VERIFIED') return 'Verify your email first.'
+  return err instanceof ApiError && err.message ? err.message : "Couldn't update your skills. Please try again."
 }
