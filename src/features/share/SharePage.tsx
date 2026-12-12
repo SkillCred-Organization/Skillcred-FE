@@ -12,7 +12,7 @@ import type { ShareSettings } from '../../types'
 import { useAuth } from '../auth/authContext'
 import HandleEditor from './HandleEditor'
 
-const closed: ShareSettings = { isPublic: false, showPendingAndSelfReported: false, showEmail: false }
+const closed: ShareSettings = { isPublic: false, showEmail: false }
 
 const slug = (name = '') =>
   name
@@ -165,14 +165,7 @@ export default function SharePage() {
                     description="Anyone with the link can see it."
                   />
                 </div>
-                <div className="py-3">
-                  <Toggle
-                    checked={settings.showPendingAndSelfReported}
-                    onChange={(v) => change('showPendingAndSelfReported', v)}
-                    label="Show self-reported work"
-                    description="Include work you added to your profile."
-                  />
-                </div>
+              
                 <div className="py-3">
                   <Toggle
                     checked={settings.showEmail}

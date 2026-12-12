@@ -89,7 +89,6 @@ export type DetailValues = Partial<Record<string, string>>
 
 export type ShareSettings = {
   isPublic: boolean
-  showPendingAndSelfReported: boolean
   showEmail: boolean
 }
 
