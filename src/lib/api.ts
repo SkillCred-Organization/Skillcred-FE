@@ -300,7 +300,6 @@ export async function getShareSettings(): Promise<ShareSettings> {
   const s = raw.settings ?? raw
   return {
     isPublic: Boolean(s.isPublic),
-    showPendingAndSelfReported: Boolean(s.showPendingAndSelfReported),
     showEmail: Boolean(s.showEmail),
   }
 }
@@ -414,4 +413,13 @@ export async function addSkillsToProfile(names: string[]): Promise<void> {
   const extra = names.filter((n) => !have.has(n.toLowerCase()))
   if (extra.length === 0) return
   await saveSkills([...existing, ...extra].slice(0, 20))
+}
+
+// Moves a draft onto the profile, or back to a private draft
+export async function publishProject(id: string): Promise<void> {
+  await apiClient(`/api/learner/projects/${encodeURIComponent(id)}/publish`, { method: 'POST', body: JSON.stringify({}) })
+}
+
+export async function unpublishProject(id: string): Promise<void> {
+  await apiClient(`/api/learner/projects/${encodeURIComponent(id)}/unpublish`, { method: 'POST', body: JSON.stringify({}) })
 }

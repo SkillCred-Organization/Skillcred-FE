@@ -36,6 +36,12 @@ const styles: Record<Kind, string> = {
 const kindOf = (s: ListedSkill): Kind =>
   s.verified ? 'verified' : s.status === 'in-progress' ? 'in-progress' : s.status === 'failed' ? 'failed' : 'untested'
 
+// A skill with no test yet is just listed: no "Not tested" badge
+const showBadge = (s: ListedSkill) => kindOf(s) !== 'untested' || Boolean(s.testSkillId)
+
+// The "Not tested" group only counts skills that actually have a test
+const inGroup = (s: ListedSkill, k: Kind) => kindOf(s) === k && (k !== 'untested' || Boolean(s.testSkillId))
+
 function caption(s: ListedSkill) {
   const kind = kindOf(s)
   if (kind === 'verified') return 'Passed the test on Vera'
@@ -131,8 +137,8 @@ export default function SkillsPage() {
   }, [attempt])
 
   const reload = () => setAttempt((a) => a + 1)
-  const count = (k: Kind) => (skills ?? []).filter((s) => kindOf(s) === k).length
-  const visible = (skills ?? []).filter((s) => filter === 'all' || kindOf(s) === filter)
+    const count = (k: Kind) => (skills ?? []).filter((s) => inGroup(s, k)).length
+  const visible = (skills ?? []).filter((s) => filter === 'all' || inGroup(s, filter))
 
   async function take(s: ListedSkill) {
     if (!s.testSkillId) return
@@ -236,7 +242,9 @@ export default function SkillsPage() {
                   <div className="min-w-0 flex-1 basis-48">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-medium text-ink">{s.name}</p>
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${styles[kind]}`}>{labels[kind]}</span>
+                                            {showBadge(s) && (
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${styles[kind]}`}>{labels[kind]}</span>
+                      )}
                     </div>
                     <p className="text-xs text-ink-muted">{caption(s)}</p>
                   </div>

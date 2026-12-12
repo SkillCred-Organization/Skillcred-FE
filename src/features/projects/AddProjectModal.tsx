@@ -12,9 +12,10 @@ import Textarea from "../../components/ui/Textarea";
 import Toggle from "../../components/ui/Toggle";
 import {
   addProject,
-  deleteProject,
   updateProject,
   addSkillsToProfile,
+  publishProject,
+  getProject,
 } from "../../lib/api";
 import { errorText } from "../../lib/errors";
 import { projectTracks } from "../../lib/options";
@@ -159,38 +160,19 @@ export default function AddProjectModal({
     setSubmitError("");
     try {
       const fields = { ...getValues(), teammates: people };
-      const create = () =>
-        addProject({
-          ...fields,
-          status,
-        });
 
       let saved: Project;
-      if (project && (!isDraftEdit || status === "draft")) {
-        saved = await updateProject(project.id, fields); // plain save, status unchanged
-      } else if (!project) {
-        saved = await create();
+      if (!project) {
+        saved = await addProject({ ...fields, status });
       } else {
-        // Finishing a draft: create the project, then remove the draft.
-        let draftRemoved = false;
-        try {
-          saved = await create();
-        } catch (err) {
-          if (!isPlanLimit(err)) throw err;
-          // The draft itself uses one of the free slots, so swap it instead of adding to it
-          await deleteProject(project.id);
-          draftRemoved = true;
-          try {
-            saved = await create();
-          } catch (second) {
-            await addProject({ ...fields, status: "draft" }).catch(() => {}); // put the draft back
-            throw second;
-          }
+        saved = await updateProject(project.id, fields); // save the changes
+        if (isDraftEdit && status !== "draft") {
+          await publishProject(project.id); // draft -> shown on the profile
+          saved = await getProject(project.id);
         }
-        if (!draftRemoved) await deleteProject(project.id).catch(() => {});
       }
 
-if (status !== "draft" && skills.length > 0)
+      if (status !== "draft" && skills.length > 0)
         addSkillsToProfile(skills).catch(() => {});
 
       onCreated(saved);
