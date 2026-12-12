@@ -1,39 +1,47 @@
 import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Code, Info, Plus, TriangleAlert } from 'lucide-react'
+import { Code, Info, Plus, TriangleAlert, X } from 'lucide-react'
 import Button from '../../components/ui/Button'
 import EmptyState from '../../components/ui/EmptyState'
 import Input from '../../components/ui/Input'
 import Modal from '../../components/ui/Modal'
 import Skeleton from '../../components/ui/Skeleton'
 import { useToast } from '../../components/ui/toastContext'
-import { errorText } from '../../lib/errors'
-import { formatDate } from '../../lib/format'
 import {
   addSkill,
-  getCatalogue,
-  getMySkills,
+  getListedSkills,
   isTestUnavailable,
+  listErrorText,
+  listSkill,
   startTest,
-  statusLabel,
   statusStyle,
   testErrorText,
+  unlistSkill,
 } from '../../lib/skills'
-import type { Skill, SkillStatus } from '../../lib/skills'
+import type { ListedSkill } from '../../lib/skills'
 
-type Filter = 'all' | SkillStatus
-const ORDER: SkillStatus[] = ['passed', 'in-progress', 'failed', 'added']
+type Kind = 'verified' | 'in-progress' | 'failed' | 'untested'
+type Filter = 'all' | Kind
 
-function caption(s: Skill) {
-  const m = s.mine
-  const status = m?.status ?? 'added'
-  if (status === 'passed') {
-    const score = m && m.bestScore !== null ? `score ${m.bestScore} / 1000` : ''
-    return ['Passed', m?.passedAt ? formatDate(m.passedAt) : '', score].filter(Boolean).join(' · ')
-  }
-  if (status === 'failed') return 'Feedback ready · you can retake the test'
-  if (status === 'in-progress') return 'Test started · continue when you are ready'
-  return 'Prove it with a practical test'
+const ORDER: Kind[] = ['verified', 'in-progress', 'failed', 'untested']
+const labels: Record<Kind, string> = { verified: 'Verified', 'in-progress': 'In progress', failed: 'Not passed', untested: 'Not tested' }
+const styles: Record<Kind, string> = {
+  verified: statusStyle.passed,
+  'in-progress': statusStyle['in-progress'],
+  failed: statusStyle.failed,
+  untested: statusStyle.added,
+}
+
+const kindOf = (s: ListedSkill): Kind =>
+  s.verified ? 'verified' : s.status === 'in-progress' ? 'in-progress' : s.status === 'failed' ? 'failed' : 'untested'
+
+function caption(s: ListedSkill) {
+  const kind = kindOf(s)
+  if (kind === 'verified') return 'Passed the test on Vera'
+  if (kind === 'failed') return 'You can retake the test'
+  if (kind === 'in-progress') return 'Test started · continue when you are ready'
+  return s.testSkillId ? 'Prove it with a practical test' : 'On your profile · no test for this skill yet'
 }
 
 const outline =
@@ -41,89 +49,76 @@ const outline =
 
 function AddSkillModal({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
   const toast = useToast()
-  const [q, setQ] = useState('')
-  const [results, setResults] = useState<Skill[] | null>(null)
-  const [failed, setFailed] = useState(false)
-  const [adding, setAdding] = useState('')
+  const [name, setName] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
 
-   useEffect(() => {
-    let cancelled = false
-    const timer = setTimeout(() => {
-      getCatalogue(q)
-        .then((r) => {
-          if (cancelled) return
-          setResults(r)
-          setFailed(false)
-        })
-        .catch(() => {
-          if (!cancelled) setFailed(true)
-        })
-    }, 300)
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    const value = name.trim().replace(/\s+/g, ' ')
+    if (!value) {
+      setError('Type a skill first.')
+      return
     }
-  }, [q])
-
-  async function add(skill: Skill) {
-    setAdding(skill.id)
+    if (value.length > 40) {
+      setError('Keep the skill name under 40 characters.')
+      return
+    }
+    setSaving(true)
+    setError('')
     try {
-      await addSkill(skill.id)
-      toast.success(`${skill.name} added.`)
+      await listSkill(value)
+      toast.success(`${value} added.`)
       onAdded()
       onClose()
     } catch (err) {
-      toast.error(errorText(err, "Couldn't add that skill. Please try again."))
-      setAdding('')
+      setError(listErrorText(err))
+      setSaving(false)
     }
   }
 
-  const available = (results ?? []).filter((s) => !s.mine)
-
   return (
     <Modal title="Add a skill" onClose={onClose}>
-      <div className="space-y-4">
-        <Input label="Search skills" placeholder="e.g. TypeScript, Python, SQL" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
-        {failed ? (
-          <p className="text-sm text-ink-muted">Couldn&apos;t load skills. Please try again.</p>
-        ) : results === null ? (
-          <Skeleton className="h-24 w-full" />
-        ) : available.length === 0 ? (
-          <p className="text-sm text-ink-muted">
-            {q.trim() ? `No skills match "${q.trim()}". Try a different search.` : 'No more skills to add right now.'}
-          </p>
-        ) : (
-          <ul className="max-h-80 divide-y divide-line overflow-y-auto rounded-xl border border-line">
-            {available.map((s) => (
-              <li key={s.id} className="flex items-center gap-3 px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-ink">{s.name}</p>
-                  {s.category && <p className="text-xs text-ink-muted">{s.category}</p>}
-                </div>
-                <Button size="sm" variant="outline" loading={adding === s.id} onClick={() => add(s)}>
-                  Add
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <form onSubmit={submit} className="space-y-4">
+        <Input
+          label="Skill"
+          placeholder="e.g. TypeScript, Git, Figma"
+          helperText="Type any skill you have. Some skills also have a test you can take."
+          value={name}
+          maxLength={40}
+          onChange={(e) => {
+            setName(e.target.value)
+            setError('')
+          }}
+          error={error}
+          autoComplete="off"
+        />
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" loading={saving}>
+            Add skill
+          </Button>
+        </div>
+      </form>
     </Modal>
   )
 }
 
 export default function SkillsPage() {
   const toast = useToast()
-  const [skills, setSkills] = useState<Skill[] | null>(null)
+  const [skills, setSkills] = useState<ListedSkill[] | null>(null)
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [filter, setFilter] = useState<Filter>('all')
   const [adding, setAdding] = useState(false)
-  const [startingId, setStartingId] = useState('')
+  const [startingName, setStartingName] = useState('')
+  const [removingName, setRemovingName] = useState('')
 
   useEffect(() => {
     let cancelled = false
-    getMySkills()
+    getListedSkills()
       .then((list) => {
         if (!cancelled) setSkills(list)
       })
@@ -136,17 +131,32 @@ export default function SkillsPage() {
   }, [attempt])
 
   const reload = () => setAttempt((a) => a + 1)
-  const statusOf = (s: Skill): SkillStatus => s.mine?.status ?? 'added'
-  const count = (st: SkillStatus) => (skills ?? []).filter((s) => statusOf(s) === st).length
-  const visible = (skills ?? []).filter((s) => filter === 'all' || statusOf(s) === filter)
+  const count = (k: Kind) => (skills ?? []).filter((s) => kindOf(s) === k).length
+  const visible = (skills ?? []).filter((s) => filter === 'all' || kindOf(s) === filter)
 
-  async function take(skill: Skill) {
-    setStartingId(skill.id)
+  async function take(s: ListedSkill) {
+    if (!s.testSkillId) return
+    setStartingName(s.name)
     try {
-      await startTest(skill.id) // gets a fresh one-time link and leaves for Vera
+      await addSkill(s.testSkillId) // puts it on the test list (fine to repeat)
+      await startTest(s.testSkillId) // gets a one-time link and leaves for Vera
     } catch (err) {
-      setStartingId('')
-      toast.error(isTestUnavailable(err) ? 'Tests are not available right now.' : testErrorText(err))
+      setStartingName('')
+      toast.error(isTestUnavailable(err) ? 'Tests are not switched on right now.' : testErrorText(err))
+    }
+  }
+
+  async function remove(s: ListedSkill) {
+    if (s.verified && !window.confirm(`Remove ${s.name}? It is Verified, and you would lose that badge.`)) return
+    setRemovingName(s.name)
+    try {
+      await unlistSkill(s.name)
+      toast.success(`${s.name} removed.`)
+      reload()
+    } catch (err) {
+      toast.error(listErrorText(err))
+    } finally {
+      setRemovingName('')
     }
   }
 
@@ -155,7 +165,7 @@ export default function SkillsPage() {
       <header className="mb-4 flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-ink">Skills</h1>
-          <p className="text-sm text-ink-muted">A skill shows as Verified after you pass its practical test.</p>
+          <p className="text-sm text-ink-muted">A skill shows as Verified after you pass its test on Vera.</p>
         </div>
         <Button icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
           Add skill
@@ -190,7 +200,7 @@ export default function SkillsPage() {
         <EmptyState
           icon={Code}
           title="No skills yet"
-          message="Add a skill, then take its practical test to get it verified."
+          message="List the skills you have. Some of them have a test you can take to get Verified."
           action={<Button onClick={() => setAdding(true)}>Add skill</Button>}
         />
       ) : (
@@ -203,42 +213,59 @@ export default function SkillsPage() {
             >
               All {skills.length}
             </button>
-            {ORDER.filter((st) => count(st) > 0).map((st) => (
+            {ORDER.filter((k) => count(k) > 0).map((k) => (
               <button
-                key={st}
+                key={k}
                 type="button"
-                onClick={() => setFilter(st)}
-                className={`rounded-full px-3 py-1 text-xs font-medium ${statusStyle[st]} ${filter === st ? 'ring-2 ring-ink/30' : ''}`}
+                onClick={() => setFilter(k)}
+                className={`rounded-full px-3 py-1 text-xs font-medium ${styles[k]} ${filter === k ? 'ring-2 ring-ink/30' : ''}`}
               >
-                {count(st)} {statusLabel[st].toLowerCase()}
+                {count(k)} {labels[k].toLowerCase()}
               </button>
             ))}
           </div>
 
           <ul className="space-y-3">
             {visible.map((s) => {
-              const st = statusOf(s)
+              const kind = kindOf(s)
               return (
-                <li key={s.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white p-4">
+                <li key={s.name} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white p-4">
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-plum-bg text-plum-text">
                     <Code className="size-4" />
                   </span>
                   <div className="min-w-0 flex-1 basis-48">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-medium text-ink">{s.name}</p>
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusStyle[st]}`}>{statusLabel[st]}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${styles[kind]}`}>{labels[kind]}</span>
                     </div>
                     <p className="text-xs text-ink-muted">{caption(s)}</p>
                   </div>
-                  {st === 'added' || st === 'in-progress' ? (
-                    <Button size="sm" loading={startingId === s.id} onClick={() => take(s)}>
-                      {st === 'in-progress' ? 'Continue test' : 'Take test'}
+
+                  {s.testSkillId && kind !== 'verified' && (
+                    <Button size="sm" loading={startingName === s.name} onClick={() => take(s)}>
+                      {kind === 'failed' ? 'Retake test' : kind === 'in-progress' ? 'Continue test' : 'Take test'}
                     </Button>
-                  ) : (
-                    <Link to={`/app/skills/${s.id}`} className={outline}>
-                      {st === 'passed' ? 'View result' : 'View feedback'}
+                  )}
+                  {s.testSkillId && (kind === 'verified' || kind === 'failed') && (
+                    <Link to={`/app/skills/${s.testSkillId}`} className={outline}>
+                      {kind === 'verified' ? 'View result' : 'View feedback'}
                     </Link>
                   )}
+                  {kind === 'verified' && !s.testSkillId && s.credentialUrl && (
+                    <a href={s.credentialUrl} target="_blank" rel="noopener noreferrer" className={outline}>
+                      View credential
+                    </a>
+                  )}
+
+                  <button
+                    type="button"
+                    aria-label={`Remove ${s.name}`}
+                    disabled={removingName === s.name}
+                    onClick={() => remove(s)}
+                    className="flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-cream"
+                  >
+                    <X className="size-4" />
+                  </button>
                 </li>
               )
             })}
@@ -246,7 +273,7 @@ export default function SkillsPage() {
 
           <div className="mt-4 flex items-start gap-2 rounded-xl bg-confirmed-bg p-3 text-sm text-confirmed-text">
             <Info className="mt-0.5 size-4 shrink-0" />
-            <p>Tests are free on every plan. Each test is taken on Vera and marked automatically.</p>
+            <p>Anyone can list a skill. Only skills with a test can become Verified, and only by passing it on Vera.</p>
           </div>
         </>
       )}

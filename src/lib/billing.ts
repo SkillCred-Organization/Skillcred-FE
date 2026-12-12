@@ -5,7 +5,7 @@ export type Plan = {
   name: string
   priceNgn: number
   interval: string | null
-  projectLimit: number | null // null = unlimited
+  projectLimit?: number | null // omitted = not provided; null = unlimited
 }
 export type PlansResponse = { currency: string; billingEnabled: boolean; plans: Plan[] }
 

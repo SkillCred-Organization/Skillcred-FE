@@ -20,7 +20,7 @@ export type NotificationList = {
   totalPages: number
 }
 
-export type NotificationSettings = { email: { verification: boolean } }
+export type NotificationSettings = { email: { messages: boolean } }
 
 export const getUnreadCount = () => apiClient<{ unreadCount: number }>('/api/notifications/unread-count')
 
@@ -42,10 +42,10 @@ export const markAllRead = () =>
 export const getNotificationSettings = () =>
   apiClient<{ settings: NotificationSettings }>('/api/notifications/settings')
 
-export const updateNotificationSettings = (verification: boolean) =>
+export const updateNotificationSettings = (messages: boolean) =>
   apiClient<{ settings: NotificationSettings }>('/api/notifications/settings', {
     method: 'PATCH',
-    body: JSON.stringify({ email: { verification } }),
+    body: JSON.stringify({ email: { messages } }),
   })
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')

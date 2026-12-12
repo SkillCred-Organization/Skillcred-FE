@@ -9,6 +9,8 @@ import { ApiError } from '../../lib/apiClient'
 import type { PublicItem, PublicProfile } from '../../types'
 import { initials, publicEmail, publicUrl } from './portfolio'
 import './publicProfile.css'
+import ContactModal from './ContactModal'
+import { trackPortfolioEvent } from '../../lib/portfolioContact'
 
 function SkillTag({ verified, children }: { verified: boolean; children: React.ReactNode }) {
   return <span className={'public-tag ' + (verified ? 'verified' : 'reported')}>{verified ? <ShieldCheck aria-hidden="true" /> : <UserRound aria-hidden="true" />}{children}</span>
@@ -50,7 +52,7 @@ function Cover({ item, index = 0, large = false }: { item: PublicItem; index?: n
 function Career({ title, entries }: { title: string; entries: { title: string; detail: string }[] }) {
   return <section className="public-panel"><h2>{title}</h2>{entries.length ? <ul>{entries.map((entry, index) => <li key={entry.title + index}><h3>{entry.title}</h3><p>{entry.detail}</p></li>)}</ul> : <p className="public-empty">No details shared yet.</p>}</section>
 }
-function Portfolio({ profile }: { profile: PublicProfile }) {
+function Portfolio({ profile, onContact }: { profile: PublicProfile; onContact: () => void }) {
   const count = profile.skills.filter(skill => skill.verified).length
   const profilePath = '/p/' + encodeURIComponent(profile.handle)
   const links = (profile.links || []).filter(link => publicUrl(link.url))
@@ -59,7 +61,7 @@ function Portfolio({ profile }: { profile: PublicProfile }) {
     <section className="public-panel public-hero"><ProfileAvatar profile={profile} /><div className="public-identity"><h1>{profile.fullName}</h1><p>{[profile.headline, profile.location].filter(Boolean).join(' · ')}</p>
       <div className="public-tags">{count > 0 && <span className="public-tag verified"><ShieldCheck aria-hidden="true" />{count} {count === 1 ? 'skill' : 'skills'} verified</span>}{profile.openToWork && <span className="public-tag available">Open to work</span>}<Link className="public-tag" to={profilePath}><Link2 aria-hidden="true" />{window.location.host + profilePath}</Link></div>
       {profile.tagline && <p className="public-tagline">{profile.tagline}</p>}
-      {cvUrl && <div className="public-actions"><a className="public-button outline" href={cvUrl} target="_blank" rel="noopener noreferrer">Download CV<span className="sr-only"> (opens in a new tab)</span></a><span className="public-cv-help">Open the CV, then use its download option.</span></div>}
+      {(cvUrl || profile.contactEnabled) && <div className="public-actions">{profile.contactEnabled && <button className="public-button" onClick={onContact}>Contact {profile.fullName.split(' ')[0]}</button>}{cvUrl && <><a className="public-button outline" onClick={() => trackPortfolioEvent(profile.handle, 'cv_download')} href={cvUrl} target="_blank" rel="noopener noreferrer">Download CV<span className="sr-only"> (opens in a new tab)</span></a><span className="public-cv-help">Open the CV, then use its download option.</span></>}</div>}
       {publicEmail(profile.email) && <p className="public-published-email">{profile.email}</p>}
       {links.length > 0 && <nav className="public-socials" aria-label="Social profiles">{links.map(link => <a className="public-link" key={link.url} href={publicUrl(link.url)} target="_blank" rel="noopener noreferrer">{link.label}</a>)}</nav>}
     </div></section>
@@ -67,9 +69,10 @@ function Portfolio({ profile }: { profile: PublicProfile }) {
     <Skills profile={profile} />
     <section className="public-panel"><h2>Case studies</h2>{profile.projects.length ? <div className="public-case-grid">{profile.projects.map((item, index) => <article className="public-case-card" key={item.id}><Cover item={item} index={index} /><div className="public-case-copy"><h3>{item.title}</h3><p>{item.summary}</p>{!!item.tools?.length && <p className="public-tools">{item.tools.join(' · ')}</p>}<Link className="public-link" to={profilePath + '/projects/' + encodeURIComponent(item.id)}>Read case study<span className="sr-only">: {item.title}</span></Link></div></article>)}</div> : <p className="public-empty">No case studies shared yet.</p>}</section>
     {(profile.certifications.length > 0 || profile.achievements.length > 0) && <div className="public-career">{profile.certifications.length > 0 && <Career title="Certifications" entries={profile.certifications.map(item => ({ title: item.title, detail: item.summary }))} />}{profile.achievements.length > 0 && <Career title="Achievements" entries={profile.achievements.map(item => ({ title: item.title, detail: item.summary }))} />}</div>}
+    <ContactCallout profile={profile} onContact={onContact} />
   </>
 }
-function CaseStudy({ profile, item }: { profile: PublicProfile; item: PublicItem }) {
+function CaseStudy({ profile, item, onContact }: { profile: PublicProfile; item: PublicItem; onContact: () => void }) {
   const name = profile.fullName.split(' ')[0] || 'this learner'
   const screenshots = (item.screenshots || []).map(publicUrl).filter((url): url is string => !!url)
   const sections = [{ title: 'The problem', value: item.problem }, { title: 'What I built', value: item.built }, { title: 'Results', value: item.results }]
@@ -82,12 +85,18 @@ function CaseStudy({ profile, item }: { profile: PublicProfile; item: PublicItem
     {screenshots.length > 0 && <div className="case-media">{screenshots.map((url, index) => <img key={url} src={url} alt={item.title + ' screenshot ' + (index + 1)} loading="lazy" />)}</div>}
     {!!item.evidence?.some(link => publicUrl(link.url)) && <section className="public-panel"><h2>Project links</h2><ul className="public-evidence">{item.evidence.filter(link => publicUrl(link.url)).map((link, index) => <li key={index}><a className="public-link" href={publicUrl(link.url)} target="_blank" rel="noopener noreferrer">{link.label || 'View evidence'}</a></li>)}</ul></section>}
     {!!item.teammates?.length && <Career title="Team" entries={item.teammates.map(person => ({ title: person.name, detail: person.role }))} />}
+    <ContactCallout profile={profile} onContact={onContact} />
   </>
+}
+function ContactCallout({ profile, onContact }: { profile: PublicProfile; onContact: () => void }) {
+  return profile.contactEnabled ? <section className="public-panel public-contact-cta"><div><h2>Want to work with {profile.fullName.split(' ')[0]}?</h2><p>Send a message to discuss an opportunity.</p></div><button className="public-button" onClick={onContact}>Send a message</button></section> : null
 }
 function ProfileRequest({ handle, projectId, portfolio }: { handle: string; projectId?: string; portfolio: boolean }) {
   const [profile, setProfile] = useState<PublicProfile | null>(null)
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
+  const [contact, setContact] = useState(false)
+  const openContact = () => { trackPortfolioEvent(handle, 'contact_click'); setContact(true) }
   useEffect(() => {
     let cancelled = false
     const load = portfolio ? getPublicPortfolio : getPublicProfile
@@ -103,10 +112,11 @@ function ProfileRequest({ handle, projectId, portfolio }: { handle: string; proj
       {state === 'loading' ? <div role="status" aria-label="Loading profile"><Skeleton className="mb-6 h-48 w-full" /><Skeleton className="h-64 w-full" /></div>
         : missing ? <EmptyState icon={UserRound} title={portfolio ? 'This portfolio isn’t available' : 'This profile isn’t available'} message="It may be private, or the link may be wrong." action={<Link className="public-link" to="/">Go to SkillCred</Link>} />
           : state === 'error' || !profile ? <EmptyState icon={TriangleAlert} title="We couldn’t load this profile" message="Please try again in a moment." action={<button className="public-button" onClick={() => { setState('loading'); setAttempt(value => value + 1) }}>Retry</button>} />
-            : projectId && item ? <CaseStudy profile={profile} item={item} />
-              : premium ? <Portfolio profile={profile} />
+            : projectId && item ? <CaseStudy profile={profile} item={item} onContact={openContact} />
+              : premium ? <Portfolio profile={profile} onContact={openContact} />
                 : <FreeProfile profile={profile} />}
     </main>
+    {contact && profile?.contactEnabled && state === 'ready' && !missing && <ContactModal handle={handle} name={profile.fullName.split(' ')[0]} onClose={() => setContact(false)} onUnavailable={() => { setContact(false); setState('missing') }} />}
   </div>
 }
 export default function PublicProfilePage({ portfolio = false }: { portfolio?: boolean }) {

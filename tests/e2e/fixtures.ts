@@ -4,6 +4,7 @@ export async function mockBackend(page: Page, options: { role?: string; verified
   const user = { id: 'learner-1', fullName: 'Munachi David', email: 'learner@example.test', role: options.role || 'learner', emailVerified: options.verified !== false }
   const writes: { path: string; body: Record<string, unknown>; authorization: string | undefined }[] = []
   let profile = { headline: 'Backend Engineer', location: 'Lagos, Nigeria', handle: 'munachi-david', skills: [] as string[] }
+  const listed: { name: string; verified: boolean; status: null; testSkillId: null; credentialUrl: null }[] = []
   let token = 'test-only-session'
   if (options.signedIn !== false) await page.addInitScript(({ user, token }) => { localStorage.setItem('auth_token', token); localStorage.setItem('auth_user', JSON.stringify(user)) }, { user, token })
   await page.route(/https:\/\/.*(?:googletagmanager\.com|clarity\.ms)\//, route => route.abort())
@@ -16,6 +17,11 @@ export async function mockBackend(page: Page, options: { role?: string; verified
     if (path === '/api/auth/login') return json({ token, user })
     if (path === '/api/auth/me') return json({ user })
     if (!request.headers().authorization?.startsWith('Bearer ')) return json({ message: 'Please log in.' }, 401)
+    if (path === '/api/skills/listed') {
+      if (method === 'POST') listed.push({ name: String(body.name), verified: false, status: null, testSkillId: null, credentialUrl: null })
+      return json({ items: listed })
+    }
+    if (path === '/api/skills/summary') return json({ added: listed.length, passed: 0, failed: 0, inProgress: 0, notTaken: listed.length })
     if (path === '/api/learner/profile') { if (method === 'PATCH') profile = { ...profile, ...body }; return json({ profile }) }
     if (path === '/api/learner/dashboard') return json({ stats: {}, banner: {}, recentActivity: [] })
     if (path === '/api/billing/me') return json({ billingEnabled: true, plan: 'free', projects: { used: 0, limit: 2 }, canUpgrade: true })

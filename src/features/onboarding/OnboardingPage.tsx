@@ -1,31 +1,25 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { MapPin, Plus, Search, Upload, UserRound, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import AuthPageLayout from '../../components/pages/AuthPageLayout'
 import { AuthAlert, AuthField, AuthSubmit } from '../../components/pages/AuthControls'
-import { useToast } from '../../components/ui/toastContext'
 import { saveOnboarding } from '../../lib/api'
 import { uploadAvatar } from '../../lib/avatar'
 import { setAvatar, useAvatarUrl } from '../../lib/avatarStore'
-import { addSkills, getCatalogue } from '../../lib/skills'
-import type { Skill } from '../../lib/skills'
 import { useAuth } from '../auth/authContext'
 import { onboardingKey } from './useOnboardingGate'
 
 type AboutYou = { headline: string; location: string }
-const MAX_SKILLS = 20
+const popularSkills = ['Docker', 'Express', 'TypeScript', 'Testing', 'Node.js', 'PostgreSQL', 'REST APIs', 'Git', 'Python', 'Figma', 'SQL']
 
 export default function OnboardingPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const toast = useToast()
   const avatar = useAvatarUrl(user?.id)
   const fileInput = useRef<HTMLInputElement>(null)
   const [step, setStep] = useState(1)
-  const [skills, setSkills] = useState<Skill[]>([])
-  const [results, setResults] = useState<Skill[] | null>(null)
-  const [catalogueFailed, setCatalogueFailed] = useState(false)
+  const [skills, setSkills] = useState<string[]>([])
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
   const [skillError, setSkillError] = useState('')
@@ -35,24 +29,6 @@ export default function OnboardingPage() {
     mode: 'onTouched', defaultValues: { headline: '', location: '' },
   })
   const initials = (user?.fullName || '').trim().split(/\s+/).slice(0, 2).map(name => name[0]).join('').toUpperCase()
-
-  // Search the catalogue while the learner types on step 2
-    useEffect(() => {
-    if (step !== 2) return
-    let cancelled = false
-    const timer = setTimeout(() => {
-      getCatalogue(query)
-        .then(list => {
-          if (cancelled) return
-          setResults(list)
-          setCatalogueFailed(false)
-        })
-        .catch(() => { if (!cancelled) setCatalogueFailed(true) })
-    }, 300)
-    return () => { cancelled = true; clearTimeout(timer) }
-  }, [query, step])
-
-  const options = (results ?? []).filter(skill => !skill.mine && !skills.some(picked => picked.id === skill.id)).slice(0, 8)
 
   async function upload(file?: File) {
     if (!file || !user || uploading) return
@@ -64,22 +40,19 @@ export default function OnboardingPage() {
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Your photo could not be uploaded. Please try again.') }
     finally { setUploading(false) }
   }
-  function pick(skill: Skill) {
-    if (skills.some(picked => picked.id === skill.id)) return
-    if (skills.length >= MAX_SKILLS) { setSkillError(`You can add up to ${MAX_SKILLS} skills. Remove one before adding another.`); return }
-    setSkills(current => [...current, skill]); setQuery(''); setSkillError('')
+  function addSkill(value: string) {
+    const name = value.trim().replace(/\s+/g, ' ')
+    if (!name) return
+    if (name.length > 60) { setSkillError('Keep each skill under 60 characters.'); return }
+    if (skills.some(skill => skill.toLowerCase() === name.toLowerCase())) { setQuery(''); return }
+    if (skills.length >= 20) { setSkillError('You can add up to 20 skills. Remove one before adding another.'); return }
+    setSkills(current => [...current, name]); setQuery(''); setSkillError('')
   }
   async function finish() {
     if (saving || uploading) return
     setSaving(true); setError('')
     try {
-      // The free profile still gets the skill names, as before
-      await saveOnboarding({ ...getValues(), skills: skills.map(skill => skill.name) })
-      // The new skills list (catalogue ids) is what the tests use
-      if (skills.length > 0) {
-        const failed = await addSkills(skills.map(skill => skill.id))
-        if (failed > 0) toast.error('Some skills could not be added. You can add them from the Skills page.')
-      }
+      await saveOnboarding({ ...getValues(), skills })
       if (user) localStorage.setItem(onboardingKey(user.id), '1')
       navigate('/app/dashboard', { replace: true })
     } catch (cause) {
@@ -110,16 +83,11 @@ export default function OnboardingPage() {
           <AuthField label="Location (optional)" placeholder="e.g. Lagos, Nigeria" maxLength={100} autoComplete="address-level2" icon={<MapPin />} {...register('location')} />
         </div>
       </> : <>
-        <AuthField label="Search skills" placeholder="e.g. Python, Figma, SQL" helperText={`Pick from the list. Up to ${MAX_SKILLS}.`} icon={<Search />} value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); if (options[0]) pick(options[0]) } }} error={skillError} />
-        {skills.length > 0 && <ul className="setup-skills" aria-label="Your skills">{skills.map(skill => <li key={skill.id}><button type="button" aria-label={`Remove ${skill.name}`} onClick={() => { setSkills(current => current.filter(value => value.id !== skill.id)); setSkillError('') }}>{skill.name}<X size={16} aria-hidden="true" /></button></li>)}</ul>}
-        <p className="setup-popular-label">{query.trim() ? 'Results' : 'Popular skills'}</p>
-        {catalogueFailed
-          ? <p className="setup-popular-label">Couldn’t load skills. You can add them later from the Skills page.</p>
-          : results === null
-            ? <p className="setup-popular-label">Loading…</p>
-            : options.length === 0
-              ? <p className="setup-popular-label">{query.trim() ? 'No skills match that search.' : 'No skills to show.'}</p>
-              : <ul className="setup-skills setup-popular">{options.map(skill => <li key={skill.id}><button type="button" disabled={skills.length >= MAX_SKILLS} onClick={() => pick(skill)}>{skill.name}<Plus size={16} aria-hidden="true" /></button></li>)}</ul>}
+        <AuthField label="Search skills" placeholder="e.g. Python, Figma, SQL" helperText="Press Enter to add. Up to 20." icon={<Search />} value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addSkill(query) } }} error={skillError} />
+        {query.trim() && <button type="button" className="auth-link setup-add" onClick={() => addSkill(query)}>Add “{query.trim()}”</button>}
+        {skills.length > 0 && <ul className="setup-skills" aria-label="Your skills">{skills.map(skill => <li key={skill}><button type="button" aria-label={`Remove ${skill}`} onClick={() => { setSkills(current => current.filter(value => value !== skill)); setSkillError('') }}>{skill}<X size={16} aria-hidden="true" /></button></li>)}</ul>}
+        <p className="setup-popular-label">Popular skills</p>
+        <ul className="setup-skills setup-popular">{popularSkills.filter(skill => !skills.some(value => value.toLowerCase() === skill.toLowerCase())).slice(0, 4).map(skill => <li key={skill}><button type="button" disabled={skills.length >= 20} onClick={() => addSkill(skill)}>{skill}<Plus size={16} aria-hidden="true" /></button></li>)}</ul>
       </>}
       <AuthSubmit busy={saving || uploading} busyText={uploading ? 'Uploading photo…' : 'Saving profile…'}>{step === 1 ? 'Continue' : 'Go to my dashboard'}</AuthSubmit>
       <div className="setup-links">

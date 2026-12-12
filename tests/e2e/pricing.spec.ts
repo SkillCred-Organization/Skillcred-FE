@@ -54,3 +54,20 @@ test('disabled billing and a failed plans request show honest states', async ({ 
   await expect(section.getByRole('link', { name: 'Explore Premium' })).toHaveCount(0)
   await expect(section.getByRole('link', { name: 'Get Started Free' })).toBeVisible()
 })
+
+
+test('prices remain visible when the API omits optional project limits', async ({ page }) => {
+  await page.route('**/api/billing/plans', route => route.fulfill({ json: {
+    ...plans,
+    plans: plans.plans.map(plan => ({
+      id: plan.id, name: plan.name, priceNgn: plan.priceNgn, interval: plan.interval,
+    })),
+  } }))
+  await page.goto('/#pricing')
+  const section = page.locator('#pricing')
+  await expect(section.locator('.pricing-price').first()).toHaveText('₦0')
+  await expect(section.locator('.pricing-price').last()).toContainText('₦4,999')
+  await expect(section.getByRole('alert')).toHaveCount(0)
+  await expect(section.getByText('Project portfolio', { exact: true })).toHaveCount(2)
+  await expect(section).not.toContainText('undefined')
+})

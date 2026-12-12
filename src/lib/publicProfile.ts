@@ -35,13 +35,13 @@ export function normalizePublicProfile(value: unknown, handle: string): PublicPr
     fullName: text(p.fullName), handle: text(p.handle) || handle,
     headline: text(p.headline), location: text(p.location), bio: text(p.bio), email: text(p.email),
     avatarUrl: text(p.avatarUrl) || null, plan: 'free',
-    joinedAt: text(p.createdAt), openToWork: p.openToWork === true, cvUrl: text(p.cvUrl),
+    joinedAt: text(p.createdAt), openToWork: p.openToWork === true, cvUrl: text(p.cvUrl), contactEnabled: p.contactEnabled === true,
     links: list(p.links).map(record).map(link => ({ label: text(link.label), url: text(link.url) })).filter(link => link.label && link.url),
     projects: list(p.projects).map(publicItem).filter(item => item.status !== 'draft'),
     certifications: list(p.certifications).map(publicItem).filter(item => item.status !== 'draft'),
     achievements: list(p.achievements).map(publicItem).filter(item => item.status !== 'draft'),
     skills: list(p.skills).map(skill => typeof skill === 'string' ? { name: skill, verified: false } : { name: text(record(skill).name), verified: record(skill).verified === true }).filter(skill => skill.name),
-    stats: { verified: Number(record(p.stats).verified) || 0, total: Number(record(p.stats).total) || 0 },
+    stats: { verified: Number(record(p.stats).verifiedSkills) || 0, total: Number(record(p.stats).totalItems) || 0 },
   }
 }
 
@@ -56,7 +56,7 @@ export function normalizePublicPortfolio(value: unknown, handle: string): Public
     projects: [...profile.projects].sort((a, b) => Number(b.featured) - Number(a.featured)),
     skills: list(p.skills).map(record).map(skill => ({
       name: text(skill.name),
-      verified: !!text(skill.passedAt),
+      verified: skill.verified === true,
       tested: skill.tested === 'Vera' || skill.tested === 'SkillCred' ? skill.tested : undefined,
       score: typeof skill.score === 'number' && Number.isFinite(skill.score) ? skill.score : undefined,
       percent: typeof skill.percent === 'number' && Number.isFinite(skill.percent) ? skill.percent : undefined,
@@ -75,7 +75,7 @@ export async function getPublicProfile(handle: string): Promise<PublicProfile> {
 
 export async function getPublicPortfolio(handle: string): Promise<PublicProfile> {
   const data = await apiClient<{ portfolio: unknown }>(
-    `/api/public/portfolios/${encodeURIComponent(handle)}`, { auth: false },
+    `/api/public/portfolios/${encodeURIComponent(handle)}`, { auth: false, cache: 'no-store' },
   )
   if (!data.portfolio) throw new ApiError(404, 'This portfolio isn’t available.', 'PROFILE_UNAVAILABLE')
   return normalizePublicPortfolio(data.portfolio, handle)
