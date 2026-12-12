@@ -72,12 +72,12 @@ for (const width of [375, 1440]) {
   })
 }
 
-test('institution admins cannot enter learner payment confirmation', async ({ page }) => {
-  await mockBackend(page, { role: 'admin' })
+test('non-learner accounts cannot enter learner payment confirmation', async ({ page }) => {
+  await mockBackend(page, { role: 'staff' })
   const requests = await mockBilling(page)
   await page.goto(callback)
-  await expect(page).toHaveURL(/\/admin\/dashboard$/)
-  await expect(page.locator('.admin-stats')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'A learner account is needed' })).toBeVisible()
+  await expect(page.getByRole('complementary')).toHaveCount(0)
   expect(requests).toHaveLength(0)
 })
 

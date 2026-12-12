@@ -4,7 +4,7 @@ import { useAuth } from '../auth/authContext'
 
 export function useUnreadCount() {
   const { user } = useAuth()
-  const enabled = user?.role === 'learner' || user?.role === 'admin' // staff get 403
+  const enabled = user?.role === 'learner'
   const [unread, setUnread] = useState(0)
 
   useEffect(() => {

@@ -16,8 +16,6 @@ export type Status =
 
 export type ProjectActions = {
   edit: boolean
-  requestVerification: boolean
-  withdraw: boolean
   delete: boolean
 }
 
@@ -41,20 +39,14 @@ export type NewProject = {
   endDate: string
   link: string
   teammates: Teammate[]
-  status: 'pending' | 'self-reported' | 'draft'
+  status: 'self-reported' | 'draft'
   details?: DetailValues
-  institutionId?: string
 }
 
-export type Institution = { id: string | null; name: string }
 
 export type OnboardingData = {
   headline: string
   location: string
-  institution: Institution | null
-  programme: string
-  track: string
-  year: string
   skills: string[]
 }
 
@@ -64,7 +56,6 @@ export type LearnerProfile = {
   bio?: string
   handle?: string
   skills?: string[]
-    institution?: { institutionId?: string; id?: string; name?: string; programme?: string; cohort?: string; selfReported?: boolean }
 }
 
 export type ProjectDetail = Project & {
@@ -76,7 +67,6 @@ export type ProjectDetail = Project & {
   proofLink: string
   techStack: string[]
   teammates: Teammate[]
-  decision?: { reason: string; message: string }
   details: Record<string, string>
 }
 
@@ -90,19 +80,10 @@ export type Dashboard = {
     achievements: DashboardStat
   }
 
-  banner: { verified: number; waiting: number; needsChanges: number }
   drafts: number
   activity: Activity[]
 }
 
-export type Claim = {
-  id: string
-  title: string
-  kind: string
-  status: Status
-  updated: string
-  projectId: string | null
-}
 
 export type DetailValues = Partial<Record<string, string>>
 
@@ -117,7 +98,18 @@ export type PublicItem = {
   title: string
   summary: string
   status: Status
-  verifiedBy: string
+  role?: string
+  timeline?: string
+  tools?: string[]
+  proofLink?: string
+  coverUrl?: string
+  problem?: string
+  built?: string
+  results?: string
+  screenshots?: string[]
+  evidence?: { label: string; url: string }[]
+  teammates?: { name: string; role: string }[]
+  featured?: boolean
 }
 
 export type PublicProfile = {
@@ -126,12 +118,18 @@ export type PublicProfile = {
   headline: string
   location: string
   bio: string
+  tagline?: string
   email: string
-  institution: string
+  plan?: 'free' | 'premium'
+  joinedAt?: string
+  openToWork?: boolean
+  links?: { label: string; url: string }[]
+  cvUrl?: string
+  contactEnabled?: boolean
   projects: PublicItem[]
   certifications: PublicItem[]
   achievements: PublicItem[]
-  skills: { name: string; verified: boolean }[]
+  skills: { name: string; verified: boolean; tested?: string; score?: number; percent?: number; credentialUrl?: string }[]
   stats: { verified: number; total: number }
   avatarUrl?: string | null
 }
@@ -146,7 +144,6 @@ export type LearnerItem = {
   link: string
   status: Status
   actions: ProjectActions
-  decision?: { reason: string; message: string }
 }
 
 export type NewLearnerItem = {

@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Mail } from 'lucide-react'
+import InlineAlert from '../../components/ui/InlineAlert'
 import Toggle from '../../components/ui/Toggle'
 import { useToast } from '../../components/ui/toastContext'
 import { getNotificationSettings, updateNotificationSettings } from '../../lib/notifications'
-import { ErrorNotice, Panel } from '../admin/AdminUI'
 
-export default function EmailNotificationsSettings({ email }: { email?: string }) {
+export default function EmailNotificationSettings({ email }: { email?: string }) {
   const toast = useToast()
-  const [verification, setVerification] = useState<boolean | null>(null)
+  const [messages, setMessages] = useState<boolean | null>(null)
   const [loadError, setLoadError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -15,7 +15,7 @@ export default function EmailNotificationsSettings({ email }: { email?: string }
     let cancelled = false
     getNotificationSettings()
       .then((r) => {
-        if (!cancelled) setVerification(r.settings.email.verification)
+        if (!cancelled) setMessages(r.settings.email.messages)
       })
       .catch(() => {
         if (!cancelled) setLoadError("We couldn't load your notification settings. Please refresh and try again.")
@@ -26,15 +26,15 @@ export default function EmailNotificationsSettings({ email }: { email?: string }
   }, [])
 
   async function change(next: boolean) {
-    const previous = verification
-    setVerification(next) // update right away, undo if it fails
+    const previous = messages
+    setMessages(next)
     setSaving(true)
     try {
       const r = await updateNotificationSettings(next)
-      setVerification(r.settings.email.verification)
+      setMessages(r.settings.email.messages)
       toast.success('Notification settings saved.')
     } catch {
-      setVerification(previous)
+      setMessages(previous)
       toast.error("Couldn't save your change. Please try again.")
     } finally {
       setSaving(false)
@@ -42,23 +42,25 @@ export default function EmailNotificationsSettings({ email }: { email?: string }
   }
 
   return (
-    <Panel>
-      <h2>Email notifications</h2>
-      <p>
-        <Mail size={18} className="inline" /> Updates about your work go to {email || 'your email'}. In-app
-        notifications are always on.
-      </p>
-      <ErrorNotice message={loadError} />
-      {verification !== null && (
+    <section className="space-y-4 rounded-xl border border-line bg-white p-5">
+      <div>
+        <h2 className="text-base font-semibold text-ink">Email notifications</h2>
+        <p className="mt-1 flex items-center gap-2 text-sm text-ink-muted">
+          <Mail className="size-4" />
+          Updates go to {email || 'your email'}. In-app notifications are always on.
+        </p>
+      </div>
+      {loadError && <InlineAlert variant="error" title={loadError} />}
+      {messages !== null && (
         <Toggle
-          checked={verification}
+          checked={messages}
           onChange={change}
           disabled={saving}
-          label="Verification updates"
-          description="Get an email when your institution verifies something or asks for changes."
+          label="New messages"
+          description="Get an email when someone sends you a message through your portfolio."
         />
       )}
-      {verification === null && !loadError && <p>Loading…</p>}
-    </Panel>
+      {messages === null && !loadError && <p className="text-sm text-ink-muted">Loading…</p>}
+    </section>
   )
 }

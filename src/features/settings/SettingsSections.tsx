@@ -6,12 +6,7 @@ import Input from '../../components/ui/Input'
 import { useToast } from '../../components/ui/toastContext'
 import { settingsApi } from '../../lib/settings'
 import { trackEvent } from '../../lib/analytics'
-import { ErrorNotice, Panel, Unavailable } from '../admin/AdminUI'
-
-export function NotificationPreferences({ admin = false, email }: { admin?: boolean; email?: string }) {
-  const labels = admin ? ['A learner submits a claim', 'A claim has waited over 7 days', 'SkillCred news and updates'] : ['A claim gets a decision', 'Someone asks me to confirm their work', 'A teammate replies to my request', 'Weekly reminders to finish my profile', 'SkillCred news and updates']
-  return <Panel><h2>Email me when</h2><p className="workspace-note">Email address: {email}</p><Unavailable>Email preferences are not available yet. Review decisions and account emails will still be sent.</Unavailable><div className="notification-options">{labels.map(label => <div key={label} className="preference-row"><span>{label}</span><button type="button" role="switch" aria-checked={false} aria-label={label} disabled className="preference-switch" /></div>)}</div><Button disabled>Save preferences</Button></Panel>
-}
+import { ErrorNotice, Panel } from '../../components/ui/Workspace'
 
 export function PasswordSettings() {
   const [busy, setBusy] = useState(false)

@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pencil, Plus, Trash2, TriangleAlert } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
-import ChoiceChip from "../../components/ui/ChoiceChip";
 import EmptyState from "../../components/ui/EmptyState";
 import Modal from "../../components/ui/Modal";
 import Skeleton from "../../components/ui/Skeleton";
@@ -11,14 +9,11 @@ import { useToast } from "../../components/ui/toastContext";
 import {
   deleteItem,
   getItems,
-  requestItemVerification,
-  withdrawItem,
 } from "../../lib/api";
 import type { ItemKind } from "../../lib/api";
-import { errorText, needsInstitution } from "../../lib/errors";
+import { errorText } from "../../lib/errors";
 import { formatMonth } from "../../lib/format";
-import type { LearnerItem, Status } from "../../types";
-import ChooseInstitutionModal from "../projects/ChooseInstitutionModal";
+import type { LearnerItem } from "../../types";
 import ItemFormModal from "./ItemFormModal";
 import type { FormCopy } from "./ItemFormModal";
 
@@ -31,26 +26,13 @@ export type ItemsCopy = FormCopy & {
   emptyMessage: string;
 };
 
-type Filter = "all" | Status;
-
-const filters: { value: Filter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "verified", label: "Verified" },
-  { value: "pending", label: "Pending" },
-  { value: "self-reported", label: "Self-reported" },
-  { value: "needs-changes", label: "Needs changes" },
-];
-
 export default function ItemsPage({ copy }: { copy: ItemsCopy }) {
   const toast = useToast();
   const Icon = copy.icon;
   const [items, setItems] = useState<LearnerItem[] | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [filter, setFilter] = useState<Filter>("all");
   const [form, setForm] = useState<{ item?: LearnerItem } | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [choosingFor, setChoosingFor] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<LearnerItem | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
@@ -73,36 +55,6 @@ export default function ItemsPage({ copy }: { copy: ItemsCopy }) {
       (list ?? []).map((i) => (i.id === updated.id ? updated : i)),
     );
 
-  async function send(id: string, institutionId?: string) {
-    const updated = await requestItemVerification(copy.kind, id, institutionId);
-    replace(updated);
-    toast.success("Sent to your institution for verification.");
-  }
-
-  async function handleRequest(id: string) {
-    setBusyId(id);
-    try {
-      await send(id);
-    } catch (err) {
-      if (needsInstitution(err)) setChoosingFor(id);
-      else toast.error(errorText(err, "Couldn't send this. Please try again."));
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function handleWithdraw(id: string) {
-    setBusyId(id);
-    try {
-      replace(await withdrawItem(copy.kind, id));
-      toast.success("Request withdrawn.");
-    } catch (err) {
-      toast.error(errorText(err, "Couldn't withdraw this. Please try again."));
-    } finally {
-      setBusyId(null);
-    }
-  }
-
   async function confirmDelete() {
     if (!deleting) return;
     setDeleteBusy(true);
@@ -122,13 +74,6 @@ export default function ItemsPage({ copy }: { copy: ItemsCopy }) {
     <Button icon={<Plus className="size-4" />} onClick={() => setForm({})}>
       Add {copy.noun}
     </Button>
-  );
-  const countFor = (f: Filter) =>
-    items
-      ? items.filter((i) => f === "all" || i.status === f).length
-      : undefined;
-  const visible = (items ?? []).filter(
-    (i) => filter === "all" || i.status === filter,
   );
   const capital = copy.noun.charAt(0).toUpperCase() + copy.noun.slice(1);
 
@@ -188,25 +133,8 @@ export default function ItemsPage({ copy }: { copy: ItemsCopy }) {
         />
       ) : (
         <>
-          <div className="mb-4 flex flex-wrap gap-2">
-            {filters.map((f) => (
-              <ChoiceChip
-                key={f.value}
-                label={f.label}
-                count={countFor(f.value)}
-                selected={filter === f.value}
-                onClick={() => setFilter(f.value)}
-              />
-            ))}
-          </div>
-
-          {visible.length === 0 ? (
-            <p className="py-8 text-center text-sm text-ink-muted">
-              Nothing with this status.
-            </p>
-          ) : (
             <ul className="space-y-3">
-              {visible.map((item) => (
+              {items.map((item) => (
                 <li
                   key={item.id}
                   className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-white p-4"
@@ -219,52 +147,14 @@ export default function ItemsPage({ copy }: { copy: ItemsCopy }) {
                       <h3 className="text-base font-semibold text-ink">
                         {item.title}
                       </h3>
-                      <Badge status={item.status} />
                     </div>
                     <p className="text-sm text-ink-muted">
                       {[item.issuer, formatMonth(item.date)]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
-                    {item.status === "needs-changes" && item.decision && (
-                      <p className="mt-1 text-xs text-error">
-                        {[item.decision.reason, item.decision.message]
-                          .filter(Boolean)
-                          .join(": ")}
-                      </p>
-                    )}
                   </div>
                   <div className="flex items-center gap-1">
-                    {item.actions.requestVerification && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        loading={busyId === item.id}
-                        onClick={() => handleRequest(item.id)}
-                      >
-                        Request verification
-                      </Button>
-                    )}
-                    {item.actions.withdraw && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        loading={busyId === item.id}
-                        onClick={() => handleWithdraw(item.id)}
-                      >
-                        Withdraw
-                      </Button>
-                    )}
-
-                    {item.status === "needs-changes" && item.actions.edit && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setForm({ item })}
-                      >
-                        Fix
-                      </Button>
-                    )}
 
                     {item.actions.edit && (
                       <button
@@ -291,7 +181,6 @@ export default function ItemsPage({ copy }: { copy: ItemsCopy }) {
                 </li>
               ))}
             </ul>
-          )}
         </>
       )}
 
@@ -309,12 +198,6 @@ export default function ItemsPage({ copy }: { copy: ItemsCopy }) {
         />
       )}
 
-      {choosingFor && (
-        <ChooseInstitutionModal
-          onClose={() => setChoosingFor(null)}
-          onSend={(institutionId) => send(choosingFor, institutionId)}
-        />
-      )}
 
       {deleting && (
         <Modal

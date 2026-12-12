@@ -3,19 +3,19 @@ import { Star, ShieldCheck, Users } from "lucide-react";
 const cards = [
   {
     title: "Our mission",
-    text: "Help every learner prove what they can do, with records employers can trust.",
+    text: "Help anyone prove what they can do, with records employers can trust.",
     Icon: Star,
     tone: "peach",
   },
   {
     title: "Built on trust",
-    text: "Every Verified badge is confirmed by the institution that taught the learner.",
+    text: "Every Verified badge means the person passed a practical SkillCred test, reviewed by our team.",
     Icon: ShieldCheck,
     tone: "green",
   },
   {
     title: "Who it’s for",
-    text: "Learners, early graduates and the institutions that support them.",
+    text: "Anyone with skills to prove: students, self-taught builders, career switchers and professionals.",
     Icon: Users,
     tone: "lilac",
   },
@@ -31,8 +31,8 @@ export default function About() {
             Turning real work into <span>trusted credentials.</span>
           </h2>
           <p className="landing-description">
-            Talented learners often struggle to prove what they can do. We give
-            them a trusted record of their work so employers can hire with confidence.
+            Talented people often struggle to prove what they can do. We give them
+            a way to show real skills, checked by real people.
           </p>
         </div>
         <div className="about-grid">

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { mockBackend } from './fixtures'
 
-for (const role of ['learner', 'admin'] as const) {
+for (const role of ['learner'] as const) {
   test(`email verification refreshes the ${role} session and opens its dashboard`, async ({ page }) => {
     const backend = await mockBackend(page, { role, verified: false })
     let redemptions = 0
@@ -10,10 +10,10 @@ for (const role of ['learner', 'admin'] as const) {
       expect(new URL(route.request().url()).searchParams.get('token')).toBe('test-verification-link')
       expect(route.request().headers().authorization).toBeUndefined()
       backend.user.emailVerified = true
-      await route.fulfill({ json: { message: 'Email verified', institutionStatus: 'approved' } })
+      await route.fulfill({ json: { message: 'Email verified' } })
     })
     await page.goto('/verify-email?token=test-verification-link')
-    await expect(page).toHaveURL(role === 'admin' ? /\/admin\/dashboard$/ : /\/app\/dashboard$/)
+    await expect(page).toHaveURL(/\/app\/dashboard$/)
     expect(redemptions).toBe(1)
     expect(await page.evaluate(() => localStorage.getItem('auth_token'))).toBe('test-only-session')
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('auth_user') || '{}').emailVerified)).toBe(true)
@@ -41,7 +41,7 @@ test('verification waits for the refreshed account before navigating', async ({ 
     await expect(page).toHaveURL(/\/verify-email\?token=slow-account-test$/)
     await expect(page.getByRole('heading', { name: 'Verifying your email…' })).toBeVisible()
   } finally { releaseAccount() }
-  await expect(page).toHaveURL(/\/admin\/dashboard$/)
+  await expect(page).toHaveURL(/\/app\/dashboard$/)
 })
 
 test('an already-used email link opens the dashboard after confirming the existing session', async ({ page }) => {
@@ -52,7 +52,7 @@ test('an already-used email link opens the dashboard after confirming the existi
     return route.fulfill({ status: 400, json: { message: 'This link is invalid or has expired' } })
   })
   await page.goto('/verify-email?token=used-link-test')
-  await expect(page).toHaveURL(/\/admin\/dashboard$/)
+  await expect(page).toHaveURL(/\/app\/dashboard$/)
   expect(redemptions).toBe(1)
 })
 
@@ -83,7 +83,7 @@ test('a failed account refresh can retry without redeeming the email link again'
   await expect(page.getByRole('alert')).toContainText('Account temporarily unavailable')
   failRefresh = false
   await page.getByRole('button', { name: 'Try again', exact: true }).click()
-  await expect(page).toHaveURL(/\/admin\/dashboard$/)
+  await expect(page).toHaveURL(/\/app\/dashboard$/)
   expect(redemptions).toBe(1)
 })
 
@@ -117,10 +117,10 @@ test('a delayed pre-verification account response cannot overwrite the verified 
   })
   try {
     await page.goto('/verify-email?token=delayed-startup-test')
-    await expect(page).toHaveURL(/\/admin\/dashboard$/)
+    await expect(page).toHaveURL(/\/app\/dashboard$/)
   } finally { releaseOldAccount() }
   await expect.poll(() => staleResponses).toBeGreaterThan(0)
-  await expect(page.locator('.admin-stats')).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening)/ })).toBeVisible()
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('auth_user') || '{}').emailVerified)).toBe(true)
 })
 
@@ -140,6 +140,6 @@ test('a saved token can recover after verification even when cached user details
   await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeVisible()
   failRefresh = false
   await page.getByRole('button', { name: 'Try again', exact: true }).click()
-  await expect(page).toHaveURL(/\/admin\/dashboard$/)
+  await expect(page).toHaveURL(/\/app\/dashboard$/)
   expect(await page.evaluate(() => localStorage.getItem('auth_token'))).toBe('test-only-session')
 })

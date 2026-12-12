@@ -6,25 +6,21 @@ import ChoiceChip from '../../components/ui/ChoiceChip'
 import EmptyState from '../../components/ui/EmptyState'
 import Skeleton from '../../components/ui/Skeleton'
 import { useToast } from '../../components/ui/toastContext'
-import { getProjects, requestVerification } from '../../lib/api'
+import { getProjects } from '../../lib/api'
 import { atProjectLimit } from '../../lib/billing'
-import { errorText, needsInstitution } from '../../lib/errors'
-import type { Project, Status } from '../../types'
+import type { Project } from '../../types'
 import AddProjectModal from './AddProjectModal'
 import ProjectRow from './ProjectRow'
 import { announceProjectAdded } from './projectToast'
-import ChooseInstitutionModal from './ChooseInstitutionModal'
 import LimitBanner from '../billing/LimitBanner'
 import UpgradeModal from '../billing/UpgradeModal'
 import { useBilling } from '../billing/useBilling'
 
-type Filter = 'all' | Status
+type Filter = 'all' | 'published' | 'draft'
 
 const filters: { value: Filter; label: string }[] = [
   { value: 'all', label: 'All' },
-  { value: 'verified', label: 'Verified' },
-  { value: 'pending', label: 'Pending' },
-  { value: 'self-reported', label: 'Self-reported' },
+  { value: 'published', label: 'Published' },
   { value: 'draft', label: 'Draft' },
 ]
 
@@ -35,8 +31,6 @@ export default function ProjectsPage() {
   const [attempt, setAttempt] = useState(0)
   const [filter, setFilter] = useState<Filter>('all')
   const [adding, setAdding] = useState(false)
-  const [requestingId, setRequestingId] = useState<string | null>(null)
-  const [choosingFor, setChoosingFor] = useState<string | null>(null)
   const { billing, reload } = useBilling()
   const [upgrading, setUpgrading] = useState(false)
   const limitReached = atProjectLimit(billing)
@@ -53,39 +47,21 @@ export default function ProjectsPage() {
       .catch(() => setError(true))
   }, [attempt])
 
-  async function sendRequest(id: string, institutionId?: string) {
-    const updated = await requestVerification(id, institutionId)
-    setProjects((list) => (list ?? []).map((p) => (p.id === id ? updated : p)))
-    toast.success('Sent to your institution for verification.')
-  }
-
-  async function handleRequestVerification(id: string) {
-    setRequestingId(id)
-    try {
-      await sendRequest(id)
-    } catch (err) {
-      if (needsInstitution(err)) setChoosingFor(id)
-      else toast.error(errorText(err, "Couldn't send this project. Please try again."))
-    } finally {
-      setRequestingId(null)
-    }
-  }
-
   const addButton = (
     <Button icon={<Plus className="size-4" />} onClick={openAdd}>
       Add project
     </Button>
   )
   const countFor = (f: Filter) =>
-    projects ? projects.filter((p) => f === 'all' || p.status === f).length : undefined
-  const visible = projects?.filter((p) => filter === 'all' || p.status === filter) ?? []
+    projects ? projects.filter((p) => f === 'all' || (f === 'draft' ? p.status === 'draft' : p.status !== 'draft')).length : undefined
+  const visible = projects?.filter((p) => filter === 'all' || (filter === 'draft' ? p.status === 'draft' : p.status !== 'draft')) ?? []
 
   return (
     <div className="mx-auto max-w-5xl">
       <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-ink">Projects</h1>
-          <p className="text-sm text-ink-muted">Work you built, with proof. Verified projects carry the most weight.</p>
+          <p className="text-sm text-ink-muted">Work you built, with links that show what you can do.</p>
         
         {billing?.plan === 'premium' && (
   <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-pending-bg px-3 py-1 text-xs text-pending-text">
@@ -156,7 +132,7 @@ export default function ProjectsPage() {
         <EmptyState
           icon={Folder}
           title="No projects yet"
-          message="Add one with a link so your institution can verify it."
+          message="Add a project and link to your work to start building your profile."
           action={addButton}
         />
       ) : (
@@ -180,8 +156,6 @@ export default function ProjectsPage() {
                 <ProjectRow
                   key={p.id}
                   project={p}
-                  onRequestVerification={handleRequestVerification}
-                  busy={requestingId === p.id}
                 />
               ))}
             </ul>
@@ -189,12 +163,6 @@ export default function ProjectsPage() {
         </>
       )}
 
-      {choosingFor && (
-        <ChooseInstitutionModal
-          onClose={() => setChoosingFor(null)}
-          onSend={(institutionId) => sendRequest(choosingFor, institutionId)}
-        />
-      )}
 
       {adding && (
         <AddProjectModal

@@ -12,7 +12,7 @@ export default function VerificationPage() {
   const [params] = useSearchParams()
   const token = params.get('token') || ''
   const location = useLocation()
-  const state = location.state as { email?: string; institutionName?: string; resendAvailableAt?: number } | null
+  const state = location.state as { email?: string; resendAvailableAt?: number } | null
   const navigate = useNavigate()
   const { user, loading, error: accountError, refresh } = useAuth()
   const email = state?.email || user?.email

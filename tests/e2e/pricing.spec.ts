@@ -32,7 +32,7 @@ for (const width of [375, 1024, 1440]) {
     expect(authorizations.length).toBeGreaterThan(0)
     expect(authorizations.every(value => value === undefined)).toBe(true)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    await expect(section.getByRole('link', { name: 'Get Started Free' })).toHaveAttribute('href', '/user-type')
+    await expect(section.getByRole('link', { name: 'Get Started Free' })).toHaveAttribute('href', '/signup')
     await section.getByRole('link', { name: 'Explore Premium' }).click()
     await expect(page).toHaveURL(/\/login$/)
     expect(await page.evaluate(() => window.history.state.usr.from)).toBe('/app/billing')
@@ -53,4 +53,21 @@ test('disabled billing and a failed plans request show honest states', async ({ 
   await expect(section.getByText('Premium upgrades aren’t available yet.')).toBeVisible()
   await expect(section.getByRole('link', { name: 'Explore Premium' })).toHaveCount(0)
   await expect(section.getByRole('link', { name: 'Get Started Free' })).toBeVisible()
+})
+
+
+test('prices remain visible when the API omits optional project limits', async ({ page }) => {
+  await page.route('**/api/billing/plans', route => route.fulfill({ json: {
+    ...plans,
+    plans: plans.plans.map(plan => ({
+      id: plan.id, name: plan.name, priceNgn: plan.priceNgn, interval: plan.interval,
+    })),
+  } }))
+  await page.goto('/#pricing')
+  const section = page.locator('#pricing')
+  await expect(section.locator('.pricing-price').first()).toHaveText('₦0')
+  await expect(section.locator('.pricing-price').last()).toContainText('₦4,999')
+  await expect(section.getByRole('alert')).toHaveCount(0)
+  await expect(section.getByText('Project portfolio', { exact: true })).toHaveCount(2)
+  await expect(section).not.toContainText('undefined')
 })
