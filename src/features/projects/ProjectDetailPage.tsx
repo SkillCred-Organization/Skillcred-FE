@@ -11,6 +11,7 @@ import { projectTracks } from "../../lib/options";
 import type { ProjectDetail } from "../../types";
 import ProjectManageActions from "./ProjectManageActions";
 import { detailFields } from "../../lib/projectFields";
+import PublishToggle from "./PublishToggle";
 
 function Row({ label, value }: { label: string; value: string }) {
   if (!value) return null;
@@ -126,11 +127,15 @@ export default function ProjectDetailPage() {
       {back}
 
       <header className="mb-4">
-        <div className="flex flex-wrap items-center gap-2">
+               <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-semibold text-ink">{project.title}</h1>
+          <span className="rounded-full bg-sand px-2.5 py-1 text-xs text-ink-muted">
+            {project.status === "draft" ? "Draft · only you can see this" : "On your profile"}
+          </span>
         </div>
         <p className="mt-1 text-sm text-ink-muted">{project.summary}</p>
         <div className="mt-4 flex flex-wrap gap-2">
+                    <PublishToggle project={project} onUpdated={setProject} />
           <ProjectManageActions
             project={project}
             onUpdated={setProject}
@@ -241,12 +246,14 @@ export default function ProjectDetailPage() {
             </section>
           )}
         </div>
-
-        <aside className="h-fit rounded-xl border border-line bg-white p-4">
-          <h2 className="mb-3 text-base font-semibold text-ink">
-            Verification
-          </h2>
-          <p className="text-sm text-ink-muted">Projects showcase your work. Skill tests are separate from adding a project.</p><Link className="mt-3 inline-block text-brand underline" to="/app/skills">View your skills</Link>
+                <aside className="h-fit rounded-xl border border-line bg-white p-4">
+          <h2 className="mb-3 text-base font-semibold text-ink">Skills</h2>
+          <p className="text-sm text-ink-muted">
+            Projects show your work. A skill is Verified only after you pass its test on Vera.
+          </p>
+          <Link className="mt-3 inline-block text-brand underline" to="/app/skills">
+            View your skills
+          </Link>
         </aside>
       </div>
     </div>
