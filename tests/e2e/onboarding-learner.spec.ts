@@ -24,9 +24,9 @@ for (const width of [375, 1440]) {
     await page.getByRole('button', { name: 'Go to my dashboard', exact: true }).click()
     await expect(page).toHaveURL(/\/app\/dashboard$/)
     const save = backend.writes.find(write => write.path === '/api/learner/profile')
-    expect(save?.body).toEqual({ headline: 'Frontend Engineer', location: 'Lagos' })
+    expect(save?.body).toEqual({ headline: 'Frontend Engineer', location: 'Lagos', skills: ['React'] })
     expect(save?.authorization).toBe('Bearer test-only-session')
-    expect(backend.writes.filter(write => write.path === '/api/skills/listed').map(write => write.body)).toEqual([{ name: 'React' }])
+    expect(backend.writes.filter(write => write.path === '/api/skills/listed')).toHaveLength(0)
   })
 }
 
@@ -49,36 +49,36 @@ test('failed onboarding save keeps the entered details and allows a retry', asyn
 })
 
 
-test('onboarding enforces 40 characters and retries partial skill saves without duplicates', async ({ page }) => {
-  await mockBackend(page)
-  const saved: string[] = ['Git']
-  const posted: string[] = []
-  let failed = false
-  await page.route('**/api/skills/listed', route => {
-    if (route.request().method() === 'POST') {
-      const name = route.request().postDataJSON().name
-      posted.push(name)
-      if (name === 'Python' && !failed) { failed = true; return route.fulfill({ status: 503, json: { message: 'Please retry the skills save.' } }) }
-      saved.push(name)
-    }
-    return route.fulfill({ json: { items: saved.map(name => ({ name, verified: false, testSkillId: null })) } })
-  })
+// This records the partner's current onboarding contract. The standalone Skills
+// page still uses /api/skills/listed and its separate 40-character limit.
+test('onboarding accepts 60 characters, rejects 61, and limits unique skills to 20', async ({ page }) => {
+  const backend = await mockBackend(page)
   await page.goto('/onboarding')
   await page.getByLabel('Headline', { exact: true }).fill('Developer')
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
-  await page.getByLabel('Search skills').fill('a'.repeat(41))
-  await page.getByLabel('Search skills').press('Enter')
-  await expect(page.getByText('Use 40 characters or fewer for each skill.')).toBeVisible()
-  for (const name of ['Git', 'React', 'Python']) {
-    await page.getByLabel('Search skills').fill(name)
-    await page.getByLabel('Search skills').press('Enter')
+  const input = page.getByLabel('Search skills')
+  await input.fill('a'.repeat(61))
+  await input.press('Enter')
+  await expect(page.getByText('Keep each skill under 60 characters.')).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Your skills' })).toHaveCount(0)
+  const names = ['a'.repeat(60), ...Array.from({ length: 19 }, (_, i) => `Skill ${i + 1}`)]
+  for (const name of names) {
+    await input.fill(name)
+    await input.press('Enter')
   }
-  await page.getByRole('button', { name: 'Go to my dashboard', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('Please retry the skills save.')
+  await input.fill('SKILL 1')
+  await input.press('Enter')
+  await expect(page.getByRole('list', { name: 'Your skills' }).getByRole('button')).toHaveCount(20)
+  await input.fill('Extra skill')
+  await input.press('Enter')
+  await expect(page.getByText('You can add up to 20 skills. Remove one before adding another.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Remove Extra skill', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Remove Skill 19', exact: true }).click()
+  await input.press('Enter')
+  await expect(page.getByRole('button', { name: 'Remove Extra skill', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Go to my dashboard', exact: true }).click()
   await expect(page).toHaveURL(/\/app\/dashboard$/)
-  expect(saved).toEqual(['Git', 'React', 'Python'])
-  expect(posted).toEqual(['React', 'Python', 'Python'])
+  expect(backend.writes.find(write => write.path === '/api/learner/profile')?.body).toEqual({ headline: 'Developer', skills: [...names.slice(0, -1), 'Extra skill'] })
 })
 
 test('listed skills remain visible and only supported skills can start a test', async ({ page }) => {
