@@ -9,6 +9,8 @@ import { useToast } from "../../components/ui/toastContext";
 import {
   deleteItem,
   getItems,
+  publishItem,
+  unpublishItem,
 } from "../../lib/api";
 import type { ItemKind } from "../../lib/api";
 import { errorText } from "../../lib/errors";
@@ -35,6 +37,7 @@ export default function ItemsPage({ copy }: { copy: ItemsCopy }) {
   const [form, setForm] = useState<{ item?: LearnerItem } | null>(null);
   const [deleting, setDeleting] = useState<LearnerItem | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+    const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -67,6 +70,28 @@ export default function ItemsPage({ copy }: { copy: ItemsCopy }) {
       toast.error(errorText(err, "Couldn't delete this. Please try again."));
     } finally {
       setDeleteBusy(false);
+    }
+  }
+
+    async function togglePublish(item: LearnerItem) {
+    const isDraft = item.status === "draft";
+    setBusyId(item.id);
+    try {
+      if (isDraft) await publishItem(copy.kind, item.id);
+      else await unpublishItem(copy.kind, item.id);
+      replace({ ...item, status: isDraft ? "self-reported" : "draft" });
+      toast.success(
+        isDraft ? "Now on your profile." : "Moved back to a private draft.",
+      );
+    } catch (err) {
+      toast.error(
+        errorText(
+          err,
+          isDraft ? "Couldn't publish this." : "Couldn't unpublish this.",
+        ),
+      );
+    } finally {
+      setBusyId(null);
     }
   }
 
@@ -147,6 +172,11 @@ export default function ItemsPage({ copy }: { copy: ItemsCopy }) {
                       <h3 className="text-base font-semibold text-ink">
                         {item.title}
                       </h3>
+                {item.status === "draft" && (
+                        <span className="rounded-full bg-sand px-2 py-0.5 text-xs text-ink-muted">
+                          Draft · only you can see this
+                        </span>
+                      )}
                     </div>
                     <p className="text-sm text-ink-muted">
                       {[item.issuer, formatMonth(item.date)]
@@ -156,6 +186,15 @@ export default function ItemsPage({ copy }: { copy: ItemsCopy }) {
                   </div>
                   <div className="flex items-center gap-1">
 
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      loading={busyId === item.id}
+                      onClick={() => togglePublish(item)}
+                    >
+                      {item.status === "draft" ? "Publish" : "Unpublish"}
+                    </Button>
+                    
                     {item.actions.edit && (
                       <button
                         type="button"

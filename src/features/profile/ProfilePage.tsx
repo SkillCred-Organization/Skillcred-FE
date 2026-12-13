@@ -52,7 +52,6 @@ export default function ProfilePage() {
         <UserAvatar initials={user.initials} size="lg" />
         <div>
           <p className="font-medium text-ink">{user.name}</p>
-          <p className="text-sm text-ink-muted">{user.role}</p>
         </div>
       </div>
 
