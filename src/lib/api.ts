@@ -74,10 +74,6 @@ type ApiProject = {
 };
 
 const knownStatuses: Status[] = [
-  "verified",
-  "team-confirmed",
-  "pending",
-  "needs-changes",
   "self-reported",
   "draft",
 ];
@@ -262,10 +258,7 @@ function toStat(s?: ApiStat): DashboardStat {
 
 function activityKind(action = ""): Activity["kind"] {
   const a = action.toLowerCase().replace(/[_-]/g, " ");
-  if (/verified|approved/.test(a)) return "verified";
-  if (/change/.test(a)) return "needs-changes";
-  if (/confirm/.test(a)) return "confirmed";
-  if (/draft/.test(a)) return "draft";
+  if (/draft|unpublish/.test(a)) return "draft";
   return "info";
 }
 
@@ -293,7 +286,7 @@ export async function getDashboard(): Promise<Dashboard> {
 
 // ---------- Sharing and public profile ----------
 
-type ApiShare = { isPublic?: boolean; showPendingAndSelfReported?: boolean; showEmail?: boolean }
+type ApiShare = { isPublic?: boolean; showEmail?: boolean }
 
 export async function getShareSettings(): Promise<ShareSettings> {
   const raw = await apiClient<ApiShare & { settings?: ApiShare }>('/api/learner/share-settings')
@@ -410,7 +403,7 @@ export async function addSkillsToProfile(names: string[]): Promise<void> {
     .map((s) => (typeof s === 'string' ? s : ((s as { name?: string }).name ?? '')))
     .filter(Boolean)
   const have = new Set(existing.map((s) => s.toLowerCase()))
-  const extra = names.filter((n) => !have.has(n.toLowerCase()))
+  const extra = names.filter((n) => n.length <= 40 && !have.has(n.toLowerCase()))
   if (extra.length === 0) return
   await saveSkills([...existing, ...extra].slice(0, 20))
 }
@@ -422,4 +415,12 @@ export async function publishProject(id: string): Promise<void> {
 
 export async function unpublishProject(id: string): Promise<void> {
   await apiClient(`/api/learner/projects/${encodeURIComponent(id)}/unpublish`, { method: 'POST', body: JSON.stringify({}) })
+}
+
+export async function publishItem(kind: ItemKind, id: string): Promise<void> {
+  await apiClient(`${itemPath(kind)}/${encodeURIComponent(id)}/publish`, { method: 'POST', body: JSON.stringify({}) })
+}
+
+export async function unpublishItem(kind: ItemKind, id: string): Promise<void> {
+  await apiClient(`${itemPath(kind)}/${encodeURIComponent(id)}/unpublish`, { method: 'POST', body: JSON.stringify({}) })
 }
