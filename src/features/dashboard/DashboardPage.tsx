@@ -7,10 +7,8 @@ import {
   Info,
   Pencil,
   Plus,
-  ShieldCheck,
   Star,
-  TriangleAlert,
-  Users,
+  TriangleAlert
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import Button from '../../components/ui/Button'
@@ -34,9 +32,6 @@ import SkillsBanner from './SkillsBanner'
 
 
 const activityStyle: Record<Activity['kind'], { icon: LucideIcon; style: string }> = {
-  verified: { icon: ShieldCheck, style: 'bg-verified-bg text-verified-text' },
-  confirmed: { icon: Users, style: 'bg-confirmed-bg text-confirmed-text' },
-  'needs-changes': { icon: TriangleAlert, style: 'bg-changes-bg text-changes-text' },
   draft: { icon: Pencil, style: 'bg-self-bg text-self-text' },
   info: { icon: Info, style: 'bg-sand text-ink-muted' },
 }

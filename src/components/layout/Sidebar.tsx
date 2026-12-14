@@ -58,7 +58,6 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
           {!collapsed && (
             <div className="min-w-0 text-sm">
               <p className="truncate font-medium text-ink">{name}</p>
-              <p className="text-xs text-ink-muted">Learner</p>
             </div>
           )}
         </div>
